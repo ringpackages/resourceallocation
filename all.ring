@@ -166,6 +166,11 @@ class AllClass
 		oAlg.process()
 		oAlg.determineRightSolution()
 		printMsg(cAlgName + " - " + aModeNames[nMode] + " ")
+		if oAlg.getSolutionsCount() = 0
+			printMsg("No feasible solution (a VM request could not be placed)")
+			printMsg("============================================================= ")
+			return [0, 0]
+		ok
 		printMsg("Physical Servers : " + oAlg.nRSPhysicalServers)
 		printMsg("Migrations : " + oAlg.nRSMigrations)
 		printMsg("============================================================= ")
@@ -181,8 +186,13 @@ class AllClass
 			ok
 			aResult = runAlgorithm(oAlg, cAlgName, nMode)
 			nCol = 2 * nMode - 1
-			oSummary.oTable.item(nRow - 1, nCol).setText("" + aResult[1])
-			oSummary.oTable.item(nRow - 1, nCol + 1).setText("" + aResult[2])
+			if aResult[1] = 0
+				oSummary.oTable.item(nRow - 1, nCol).setText("none")
+				oSummary.oTable.item(nRow - 1, nCol + 1).setText("-")
+			else
+				oSummary.oTable.item(nRow - 1, nCol).setText("" + aResult[1])
+				oSummary.oTable.item(nRow - 1, nCol + 1).setText("" + aResult[2])
+			ok
 			aServersOfModes + aResult[1]
 			if isObject(oApp)
 				oApp.processEvents()
@@ -192,6 +202,7 @@ class AllClass
 
 	func process
 		lBusy = true
+		lAllResultsBusy = true
 		oEdit.setPlainText("")
 		oSummary.deleteAllItems()
 		oCloudApp.uI2Class()
@@ -220,16 +231,23 @@ class AllClass
 		oChartLabel.setPixmap(drawChart(1060, 500))
 		oProgress.setText("All the algorithms are finished")
 		lBusy = false
+		lAllResultsBusy = false
 		return 0
 
 	# the lowest number of servers of every policy is shown in green
 	func highlightBest
 		aColumns = [[2, aStaticConData], [4, aDynamicConData], [6, aDynamicConWMCData]]
 		for aColumn in aColumns
-			nBest = min(aColumn[2])
+			# a policy without a feasible solution (0 servers) can't be the best
+			nBest = 0
+			for nValue in aColumn[2]
+				if nValue > 0 and (nBest = 0 or nValue < nBest)
+					nBest = nValue
+				ok
+			next
 			cNames = ""
 			for x = 1 to len(aColumn[2])
-				if aColumn[2][x] = nBest
+				if aColumn[2][x] = nBest and nBest > 0
 					if cNames != ""
 						cNames += ", "
 					ok
@@ -241,8 +259,13 @@ class AllClass
 				ok
 			next
 			nTile = floor(aColumn[1] / 2)
-			oBestTiles[nTile].setValue("" + nBest)
-			oBestTiles[nTile].setCaption(aModeShort[nTile] + ": " + cNames)
+			if nBest = 0
+				oBestTiles[nTile].setValue("-")
+				oBestTiles[nTile].setCaption(aModeShort[nTile] + ": no feasible solution")
+			else
+				oBestTiles[nTile].setValue("" + nBest)
+				oBestTiles[nTile].setCaption(aModeShort[nTile] + ": " + cNames)
+			ok
 		next
 
 	# ------------------------------------------------------------ the chart

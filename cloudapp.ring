@@ -340,6 +340,9 @@ class CloudApp
 		if not hasRequest
 			aProblems + "There is no VM creation request (use Create VM)"
 		ok
+		for cProblem in requestProblems()
+			aProblems + cProblem
+		next
 		for aList in [oGridServers.problems(), oGridSLA.problems(), oGridVM.problems()]
 			for cProblem in aList
 				aProblems + cProblem
@@ -357,6 +360,44 @@ class CloudApp
 		ok
 		RA_Msg(cText, "Sorry - invalid data")
 		return false
+
+	# problems of the VM requests that make a solution impossible
+	#  - an Update Request / VM Usage needs an earlier Create Request of the same VM
+	#  - a request must fit at least one server (the servers when they are empty)
+	func requestProblems
+		aList = []
+		nMax = oGridVM.itemCount()
+		for x = 1 to nMax
+			cDesc = oGridVM.cell(x, 8)
+			if cDesc = "Update Request" or cDesc = "VM Usage"
+				lCreated = false
+				for y = 1 to x - 1
+					if oGridVM.cell(y, 1) = oGridVM.cell(x, 1) and oGridVM.cell(y, 8) = "Create Request"
+						lCreated = true
+					ok
+				next
+				if not lCreated
+					aList + ("Virtual machines - row " + x + " : " + cDesc + " of VM " + oGridVM.cell(x, 1) +
+							 " has no earlier Create Request")
+				ok
+			ok
+			if cDesc = "Create Request" or cDesc = "Update Request"
+				lFits = false
+				for s = 1 to oGridServers.itemCount()
+					if RA_Val(oGridVM.cell(x, 4)) <= RA_Val(oGridServers.cell(s, 2)) and
+					   RA_Val(oGridVM.cell(x, 5)) <= RA_Val(oGridServers.cell(s, 3)) and
+					   RA_Val(oGridVM.cell(x, 6)) <= RA_Val(oGridServers.cell(s, 4)) and
+					   RA_Val(oGridVM.cell(x, 7)) <= RA_Val(oGridServers.cell(s, 5))
+						lFits = true
+					ok
+				next
+				if not lFits and oGridServers.itemCount() > 0
+					aList + ("Virtual machines - row " + x + " : VM " + oGridVM.cell(x, 1) +
+							 " needs more resources than any server has")
+				ok
+			ok
+		next
+		return aList
 
 	# ------------------------------------------------------------- servers
 	# next ID = the biggest ID used (or the number of rows) + 1
@@ -434,7 +475,15 @@ class CloudApp
 		if nValue > 0
 			cID = oGridVM.cell(nValue, 1)
 			cUserName = oGridVM.cell(nValue, 3)
-			oGridVM.addItem([cID, "Not-Determined", cUserName, "2.4", "4", "20", "100", cDescription])
+			# the new request starts from the resources of the selected request
+			aResources = ["2.4", "4", "20", "100"]
+			if RA_IsNumber(oGridVM.cell(nValue, 4))
+				for x = 1 to 4
+					aResources[x] = oGridVM.cell(nValue, 3 + x)
+				next
+			ok
+			oGridVM.addItem([cID, "Not-Determined", cUserName, aResources[1], aResources[2], aResources[3],
+							 aResources[4], cDescription])
 			showStatus(cDescription + " added for VM " + cID)
 		else
 			RA_Msg(cNoSelectionMsg, "Sorry ")

@@ -233,11 +233,13 @@ class GridWidget
 	# checks every cell of the table : returns a list of messages
 	func problems
 		aList = []
-		for r = 1 to itemCount()
-			for c = 1 to len(aRules)
-				cError = checkCell(r, c, cell(r, c))
+		nRowsMax = itemCount()
+		nColsMax = len(aRules)
+		for nRowCheck = 1 to nRowsMax
+			for nColCheck = 1 to nColsMax
+				cError = checkCell(nRowCheck, nColCheck, cell(nRowCheck, nColCheck))
 				if cError != ""
-					aList + (cTitle + " - row " + r + " : " + cError)
+					aList + (cTitle + " - row " + nRowCheck + " : " + cError)
 				ok
 			next
 		next

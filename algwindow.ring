@@ -10,6 +10,9 @@
 #
 # consolidation modes: 1 = static, 2 = dynamic, 3 = dynamic with migration control
 
+# true while the All Results window runs the algorithms (the window stays responsive)
+lAllResultsBusy = false
+
 class AlgorithmWindow from RABaseClass
 
 	# --- settings overridden by the algorithms ---
@@ -121,8 +124,18 @@ class AlgorithmWindow from RABaseClass
 
 	func showProcess
 		process()
-		cReport = solutionsReport()
 		oEdit.setPlainText("")
+		if getSolutionsCount() = 0
+			printMsg("No feasible solution." + char(13) + char(10) + char(13) + char(10) +
+				"At some point a VM request could not be placed : no server has enough free CPU, " +
+				"memory, storage or bandwidth left for it." + char(13) + char(10) +
+				"Add servers, reduce the requests, or use a different consolidation policy.")
+			oChipSolutions.setValue("0")
+			oChipServers.setValue("-")
+			oChipMigrations.setValue("-")
+			return 0
+		ok
+		cReport = solutionsReport()
 		printMsg("Solutions Count " + getSolutionsCount())
 		printMsg(cReport)
 		oChipSolutions.setValue("" + getSolutionsCount())
@@ -162,10 +175,8 @@ class AlgorithmWindow from RABaseClass
 		nSolutionsStart = 1
 		for x = 1 to nVMMax
 			# keep the window of All Results alive while it runs all the algorithms
-			if isObject(oAll)
-				if oAll.lBusy and isObject(oApp)
-					oApp.processEvents()
-				ok
+			if lAllResultsBusy
+				oApp.processEvents()
 			ok
 			loadVMData(x)
 

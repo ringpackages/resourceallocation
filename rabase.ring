@@ -170,6 +170,8 @@ class RABaseClass
 	func startSolutions
 		aSolutions = []
 		nRightSolution = 0
+		nRSPhysicalServers = 0
+		nRSMigrations = 0
 		nMigrations = 0
 		saveSolution()
 		return 0

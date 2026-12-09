@@ -1,4 +1,4 @@
-# Main window of the program (converted from the CloudApp class of MAIN.PRG)
+# Main window of the program
 
 # the main window is global: message boxes, file dialogs and the UI helpers use it as the parent
 oMainWindow = NULL
@@ -280,8 +280,7 @@ class CloudApp
 	func about
 		RA_Msg("Resource Allocation for Cloud Applications" + nl +
 			   "Places virtual machines on physical servers and compares the" + nl +
-			   "LP, FFD, BFD, WFD and AWFD algorithms with three consolidation policies." + nl + nl +
-			   "Converted from PWCT / Harbour to Ring and RingQt.", "About")
+			   "LP, FFD, BFD, WFD and AWFD algorithms with three consolidation policies.", "About")
 		return 0
 
 	func updateClock

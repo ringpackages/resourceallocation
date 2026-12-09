@@ -1,4 +1,4 @@
-# Best-Fit Decreasing algorithm (converted from BFD.PRG)
+# Best-Fit Decreasing algorithm
 # The VM is placed on the server that will have the least free resources left.
 
 class BFDClass from AlgorithmWindow

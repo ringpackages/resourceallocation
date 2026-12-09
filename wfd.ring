@@ -1,4 +1,4 @@
-# Worst-Fit Decreasing algorithm (converted from WFD.PRG)
+# Worst-Fit Decreasing algorithm
 # The VM is placed on the server that has the most free resources.
 
 class WFDClass from AlgorithmWindow

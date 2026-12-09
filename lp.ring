@@ -1,4 +1,4 @@
-# Linear Programming algorithm (converted from LP.PRG)
+# Linear Programming algorithm
 # Every server that can host the VM creates a new solution, so all the
 # possible allocations are explored and the best one is selected at the end.
 

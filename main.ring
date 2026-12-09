@@ -1,9 +1,7 @@
 # Resource Allocation for Cloud Applications
-# Converted from PWCT / Harbour / HMG (MiniGUI) to Ring + RingQt.
+# Written in Ring + RingQt.
 #
 # Run :  ring main.ring
-#
-# Original author of the program : Mahmoud Fayed (PWCT 1.9 Art, 2014)
 
 load "guilib.ring"
 

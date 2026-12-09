@@ -1,5 +1,4 @@
 # Resource Allocation - base class shared by all the algorithms
-# (converted from RABASE.PRG - Harbour/PWCT)
 #
 # Data layout (all lists are 1-based, values converted to numbers by PrepareData):
 #   aServers[i] = [ID, CPU, Memory, Storage, Bandwidth, VMCounter]

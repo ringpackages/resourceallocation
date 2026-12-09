@@ -1,7 +1,7 @@
 # Utility helpers for the Resource Allocation program (Ring + RingQt)
-# - message boxes and file dialogs (replace MiniGUI MSGBOX / GetFile / PutFile)
-# - RA_Val        (Harbour VAL)
-# - GridWidget    (replaces the MiniGUI GRID control: AddItem, DeleteItem, cell, Value ...)
+# - message boxes and file dialogs
+# - RA_Val        (text -> number)
+# - GridWidget    (table helper: AddItem, DeleteItem, cell, Value ...)
 
 # QMessageBox::Ok and the icons
 QMSG_OK = 1024
@@ -39,7 +39,7 @@ func RA_GetSaveFile cTitle, cFilter
 	oDlg = new qFileDialog(oMainWindow)
 	return oDlg.getSaveFileName(oMainWindow, cTitle, currentDir(), cFilter)
 
-# Same as Harbour VAL(): text -> number, 0 when the text is not a number
+# Text -> number, 0 when the text is not a number
 # (Ring's number() raises an error for text like "---")
 func RA_Val cText
 	cText = trim("" + cText)
@@ -54,9 +54,8 @@ func RA_Val cText
 	done
 	return nValue
 
-# Wrapper around QTableWidget that offers the small API used by the original
-# program: ItemCount, Cell(row,col), Value (selected row), AddItem, DeleteItem,
-# DeleteAllItems and Item(row). All rows/columns are 1-based like in MiniGUI.
+# Wrapper around QTableWidget that offers a small API: ItemCount, Cell(row,col), Value (selected row), AddItem, DeleteItem,
+# DeleteAllItems and Item(row). All rows/columns are 1-based.
 # The table is placed by a layout: use Widget() to add it to one.
 class GridWidget
 

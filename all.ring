@@ -1,4 +1,4 @@
-# "All Results" window (converted from ALL.PRG)
+# "All Results" window
 # Runs every algorithm with every consolidation mode on the data of the main window and shows:
 #   - a summary table (the best value of every column is highlighted)
 #   - the "Server Consolidation" bar chart

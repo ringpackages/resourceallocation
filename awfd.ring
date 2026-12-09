@@ -1,4 +1,4 @@
-# Almost-Worst-Fit Decreasing algorithm (converted from AWFD.PRG)
+# Almost-Worst-Fit Decreasing algorithm
 # The VM is placed on the server that has the second most free resources.
 
 class AWFDClass from AlgorithmWindow

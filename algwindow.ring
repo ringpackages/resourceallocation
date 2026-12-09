@@ -1,6 +1,5 @@
 # Common code of the allocation algorithms: results window + the Process() method.
-# In the original program LP.PRG, FFD.PRG, BFD.PRG, WFD.PRG and AWFD.PRG contained five copies of
-# the same code; the only difference was how the physical server is chosen for a VM.
+# The only difference between the algorithms is how the physical server is chosen for a VM.
 # That choice is isolated here in candidateServers(), which every algorithm overrides:
 #
 #   LP    -> every server that can host the VM (all the solutions are explored)

@@ -24,10 +24,6 @@ if oTyper.waitWindow("Save data to database file", 60000)
 	oTyper.wait(600)
 	oTyper.typeText(cTarget)
 	oTyper.pressEnter()
-	if oTyper.waitWindow("Ok", 10000)
-		oTyper.wait(600)
-		oTyper.pressEnter()
-	ok
 ok
 
 see "3) Restore dialog : Escape (cancel)" + nl

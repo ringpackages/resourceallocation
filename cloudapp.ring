@@ -494,7 +494,6 @@ class CloudApp
 			return 0
 		done
 		showStatus("Data saved to " + cFile)
-		RA_Msg("Program data saved to the file " + cFile, " Ok ")
 		return 0
 
 	func restoreFromDatabase

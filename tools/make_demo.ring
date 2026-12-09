@@ -24,12 +24,14 @@ aUsers = [
 	["1", "Grace", "2", "16", "32", "800",  "400", "720"],
 	["2", "Alice", "3", "16", "64", "1000", "500", "720"],
 	["3", "Bruno", "2", "8",  "32", "500",  "300", "720"],
-	["4", "Chen",  "2", "16", "64", "1000", "500", "360"],
-	["5", "Dina",  "2", "8",  "32", "500",  "200", "240"],
-	["6", "Farid", "1", "4",  "16", "200",  "100", "240"]
+	["4", "Chen",  "2", "16", "64", "1000", "500", "120"],
+	["5", "Dina",  "2", "8",  "32", "500",  "200", "24"],
+	["6", "Farid", "1", "4",  "16", "200",  "100", "48"]
 ]
 
 # [ID, server, user, CPU, memory, storage, bandwidth, description]
+# The Time spent rows make time pass : Dina's VM (Max Hours 24) is released after the first day and Farid's VM
+# (Max Hours 48) after the second one, so VM 7, created after the first day, can use the freed capacity.
 aVMs = [
 	["1", "Not-Determined", "Grace", "12", "24", "400", "300", "Create Request"],
 	["2", "Not-Determined", "Alice", "4",  "16", "200", "100", "Create Request"],
@@ -40,7 +42,9 @@ aVMs = [
 	["2", "Not-Determined", "Alice", "6",  "20", "200", "100", "Update Request"],
 	["4", "Not-Determined", "Chen",  "2",  "8",  "300", "100", "Update Request"],
 	["6", "Not-Determined", "Farid", "2",  "12", "100", "80",  "VM Usage"],
-	["---", "---", "---", "---", "---", "---", "---", "Time spent (1) Mins"]
+	["---", "---", "---", "---", "---", "---", "---", "Time spent (1) Days"],
+	["7", "Not-Determined", "Bruno", "4",  "16", "200", "100", "Create Request"],
+	["---", "---", "---", "---", "---", "---", "---", "Time spent (1) Days"]
 ]
 
 aStructure = [ ["RecType", "N", 3, 0] ]

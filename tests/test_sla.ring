@@ -46,10 +46,7 @@ aT1 = [["1","Not-Determined","Ann","1","1","1","1","Create Request"], ["---","--
 check("time within Max Hours is fine", len(RA_SlaProblems(aU, aT1)) = 0)
 aT2 = aT1
 aT2 + ["---","---","---","---","---","---","---","Time spent (300) Mins"]
-aP = RA_SlaProblems(aU, aT2)
-check("11 hours above Max Hours 10 is reported", len(aP) = 1 and substr(aP[1], "11 hours") > 0 and substr(aP[1], "maximum is 10 hours") > 0)
-aT3 = [["---","---","---","---","---","---","---","Time spent (50) Hours"], ["1","Not-Determined","Ann","1","1","1","1","Create Request"]]
-check("time before the first request of the user does not count", len(RA_SlaProblems(aU, aT3)) = 0)
+check("time above Max Hours is not an SLA error (the VM is released)", len(RA_SlaProblems(aU, aT2)) = 0)
 aT4 = [["1","Not-Determined","Ann","1","1","1","1","Create Request"], ["---","---","---","---","---","---","---","Time spent (5) Weeks"]]
 aP = RA_SlaProblems(aU, aT4)
 check("invalid time text is reported", len(aP) = 1 and substr(aP[1], "not valid") > 0)

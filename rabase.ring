@@ -54,6 +54,8 @@ class RABaseClass
 	nRSMigrations = 0
 	nOldMigrations = 0
 	aActiveVM = []
+	nPeakServers = 0           # most servers in use just before VMs expired (kept in every solution)
+	aExpiry = []               # [row of the Time spent request, VM ID] : the VM is released at that row
 
 	func loadServerData nIndex
 		S_ID = aServers[nIndex][1]
@@ -160,14 +162,19 @@ class RABaseClass
 		a1 = aServers
 		a2 = aSLA
 		a3 = aVM
+		nCounter = max(serversInUse(), nPeakServers)
+		aSolutions + [a1, a2, a3, nCounter, nMigrations, nPeakServers]
+		return 0
+
+	# the number of servers hosting at least one VM now
+	func serversInUse
 		nCounter = 0
-		for x = 1 to len(a1)
-			if a1[x][6] > 0
+		for x = 1 to len(aServers)
+			if aServers[x][6] > 0
 				nCounter++
 			ok
 		next
-		aSolutions + [a1, a2, a3, nCounter, nMigrations]
-		return 0
+		return nCounter
 
 	func startSolutions
 		aSolutions = []
@@ -176,6 +183,7 @@ class RABaseClass
 		nRSPhysicalServers = 0
 		nRSMigrations = 0
 		nMigrations = 0
+		nPeakServers = 0
 		saveSolution()
 		return 0
 
@@ -185,6 +193,7 @@ class RABaseClass
 		aVM = aSolutions[nIndex][3]
 		nPhysicalServersUsed = aSolutions[nIndex][4]
 		nMigrations = aSolutions[nIndex][5]
+		nPeakServers = aSolutions[nIndex][6]
 		return 0
 
 	func getSolutionsCount
@@ -262,6 +271,76 @@ class RABaseClass
 						aVM[x][7] = max(aVM[x][7], aVM[x2][7])
 					ok
 				next
+			ok
+		next
+		return 0
+
+	# ---------------------------------------------------------- time
+	# The time passes at the Time spent requests. A VM runs from its Create Request and is released when its
+	# running time reaches the Max Hours of its user. aExpiry = [[row of the Time spent request, VM ID], ...]
+	func prepareExpiry
+		aExpiry = []
+		nClock = 0
+		aRunning = []      # [VM ID, start time, Max Hours]
+		for x = 1 to len(aVM)
+			if aVM[x][8] = "Create Request"
+				nMaxHours = 0
+				for x2 = 1 to len(aSLA)
+					if aSLA[x2][2] = aVM[x][3]
+						nMaxHours = RA_Val(aSLA[x2][8])
+					ok
+				next
+				lKnown = false
+				for x2 = 1 to len(aRunning)
+					if aRunning[x2][1] = aVM[x][1]
+						lKnown = true
+					ok
+				next
+				if nMaxHours > 0 and not lKnown
+					aRunning + [aVM[x][1], nClock, nMaxHours]
+				ok
+			but left(aVM[x][8], 10) = "Time spent"
+				nStep = RA_TimeHours(aVM[x][8])
+				if nStep > 0
+					nClock += nStep
+				ok
+				x2 = 1
+				while x2 <= len(aRunning)
+					if nClock - aRunning[x2][2] >= aRunning[x2][3] - 0.000001
+						aExpiry + [x, aRunning[x2][1]]
+						del(aRunning, x2)
+					else
+						x2++
+					ok
+				end
+			ok
+		next
+		return 0
+
+	# has the VM expired before request number nRow ?
+	func vmExpired cVMID, nRow
+		for x = 1 to len(aExpiry)
+			if aExpiry[x][1] < nRow and aExpiry[x][2] = cVMID
+				return true
+			ok
+		next
+		return false
+
+	# the IDs of the VMs released at request number nRow
+	func expiringAt nRow
+		aIDs = []
+		for x = 1 to len(aExpiry)
+			if aExpiry[x][1] = nRow
+				aIDs + aExpiry[x][2]
+			ok
+		next
+		return aIDs
+
+	# index of the request that holds the VM cVMID now (the latest Create/Update request before nRow), 0 = none
+	func currentRequest cVMID, nRow
+		for x = nRow - 1 to 1 step -1
+			if aVM[x][1] = cVMID and (aVM[x][8] = "Create Request" or aVM[x][8] = "Update Request")
+				return x
 			ok
 		next
 		return 0

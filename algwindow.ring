@@ -183,6 +183,7 @@ class AlgorithmWindow from RABaseClass
 		if nConsolidation = 1
 			prepareStaticConsolidation()
 		ok
+		prepareExpiry()
 		startSolutions()
 		nVMMax = len(aVM)
 		nSolutionsStart = 1
@@ -213,9 +214,33 @@ class AlgorithmWindow from RABaseClass
 				ok
 			ok
 
+			# ---------------- time passes : the VMs that reached the Max Hours of their user are released
+			if left(VM_Description, 10) = "Time spent"
+				aExpired = expiringAt(x)
+				nSolutionsMax = len(aSolutions)
+				if len(aExpired) > 0 and nSolutionsStart <= nSolutionsMax
+					for x3 = nSolutionsStart to nSolutionsMax
+						if limitReached()
+							exit
+						ok
+						loadSolution(x3)
+						for cExpiredID in aExpired
+							x2 = currentRequest(cExpiredID, x)
+							if x2 > 0
+								nPeakServers = max(nPeakServers, serversInUse())
+								unBindVM(x2)
+								aVM[x2][2] = "Released"
+							ok
+						next
+						saveSolution()
+					next
+					nSolutionsStart = nSolutionsMax + 1
+				ok
+			ok
+
 			# ---------------- dynamic consolidation: update request of an existing VM
 			if nConsolidation = 2 or nConsolidation = 3
-				if VM_Description = "Update Request"
+				if VM_Description = "Update Request" and not vmExpired(VM_ID, x)
 
 					# (1) free the resources used by the old request of the same VM
 					nSolutionsMax = len(aSolutions)
@@ -226,14 +251,12 @@ class AlgorithmWindow from RABaseClass
 								exit
 							ok
 							loadSolution(x3)
-							for x2 = (x-1) to 1 step -1
-								if aVM[x2][1] = VM_ID
-									aOldServerID + aVM[x2][2]
-									unBindVM(x2)
-									saveSolution()
-									exit
-								ok
-							next
+							x2 = currentRequest(VM_ID, x)
+							if x2 > 0
+								aOldServerID + aVM[x2][2]
+								unBindVM(x2)
+							ok
+							saveSolution()
 						next
 						nSolutionsStart = nSolutionsMax + 1
 					ok

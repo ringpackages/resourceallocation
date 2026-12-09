@@ -152,8 +152,8 @@ func RA_CheckValue aRule, cText
 #   aVM  : [ID, ServerID, UserID(name), CPU, Memory, Storage, Bandwidth, Description]
 # Rules : every request must stay within the Max CPU / Memory / Storage / Bandwidth of its user,
 # a user can't have more virtual machines than Max VMs, and the user of a VM must exist.
-# Max Hours : the VMs of a user run from the first request of the user to the end of the list, the sum of the
-# Time spent rows after that request can't be more than the Max Hours of the user.
+# Max Hours is not an error : the algorithms release a VM when its running time (the Time spent rows after its
+# Create Request) reaches the Max Hours of its user. Only the text of the Time spent rows is checked here.
 # Returns a list of messages, empty when everything respects the SLA.
 func RA_SlaProblems aSLA, aVM
 	aList = []
@@ -220,34 +220,6 @@ func RA_SlaProblems aSLA, aVM
 		if nVMs > RA_Val(aSLA[u][3])
 			aList + ("Users - " + aSLA[u][2] + " has " + nVMs + " virtual machines, but the maximum is " +
 					 RA_CleanNumber(RA_Val(aSLA[u][3])))
-		ok
-	next
-	# Max Hours
-	for nHoursUser = 1 to len(aSLA)
-		nHoursFirst = 0
-		for nHoursRow = 1 to len(aVM)
-			if left(aVM[nHoursRow][8], 10) != "Time spent" and aVM[nHoursRow][3] = aSLA[nHoursUser][2]
-				nHoursFirst = nHoursRow
-				exit
-			ok
-		next
-		if nHoursFirst = 0
-			loop
-		ok
-		nHoursTotal = 0
-		for nHoursRow = nHoursFirst + 1 to len(aVM)
-			if left(aVM[nHoursRow][8], 10) = "Time spent"
-				nHoursOne = RA_TimeHours(aVM[nHoursRow][8])
-				if nHoursOne > 0
-					nHoursTotal += nHoursOne
-				ok
-			ok
-		next
-		nHoursMax = RA_Val(aSLA[nHoursUser][8])
-		if nHoursTotal > nHoursMax + 0.000001
-			aList + ("Users - the VMs of " + aSLA[nHoursUser][2] + " run for " + RA_CleanNumber(nHoursTotal) +
-					 " hours (from request " + nHoursFirst + " to the end), but the maximum is " +
-					 RA_CleanNumber(nHoursMax) + " hours")
 		ok
 	next
 	return aList

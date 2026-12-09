@@ -76,6 +76,12 @@ class AllClass
 		oProgress.setStyleSheet("color: #5B6785; font-size: 13px;")
 		oFooter.addWidget(oProgress)
 		oFooter.addStretch(1)
+		oBtnPreview = RA_Button("Preview / Print", "", "oAll.exportReport(:preview)")
+		oBtnPreview.setMinimumSize(130, 38)
+		oFooter.addWidget(oBtnPreview)
+		oBtnExport = RA_Button("Export report...", "", "oAll.exportReport(:file)")
+		oBtnExport.setMinimumSize(130, 38)
+		oFooter.addWidget(oBtnExport)
 		oBtnClose = RA_Button("Close", "primary", "oAll.closeWindow()")
 		oBtnClose.setMinimumSize(130, 38)
 		oFooter.addWidget(oBtnClose)
@@ -141,6 +147,106 @@ class AllClass
 		oEdit.setReadOnly(true)
 		oPageLay.addWidget(oEdit)
 		return oPage
+
+	# ------------------------------------------------------------ the report (PDF, HTML, CSV or preview)
+	# the lines of the report with the best results of every policy
+	func bestLines
+		aLines = []
+		aPolicies = [["Static", aStaticConData], ["Dynamic", aDynamicConData], ["Dynamic with migration control", aDynamicConWMCData]]
+		for aPolicy in aPolicies
+			nBest = 0
+			for nValue in aPolicy[2]
+				if isNumber(nValue) and nValue > 0 and (nBest = 0 or nValue < nBest)
+					nBest = nValue
+				ok
+			next
+			cNames = ""
+			for nAlg = 1 to len(aPolicy[2])
+				if aPolicy[2][nAlg] = nBest and nBest > 0
+					if cNames != ""
+						cNames += ", "
+					ok
+					cNames += aAlgorithmNames[nAlg]
+				ok
+			next
+			if nBest = 0
+				aLines + ("Best " + aPolicy[1] + " : no feasible solution")
+			else
+				aLines + ("Best " + aPolicy[1] + " : " + nBest + " servers (" + cNames + ")")
+			ok
+		next
+		return aLines
+
+	# the rows of a grid of the main window as lists of texts
+	func gridRows nGridNumber
+		aRows = []
+		for nGridRow = 1 to oCloudApp.gridItemCount(nGridNumber)
+			aRows + RA_Split(oCloudApp.gridItemText(nGridNumber, nGridRow), char(1))
+		next
+		return aRows
+
+	func exportReport cKind
+		if lBusy
+			RA_Msg("Please wait until all the algorithms are finished.", "Export")
+			return 0
+		ok
+		cFile = ""
+		cMode = "preview"
+		if cKind = :file
+			cFile = RA_GetSaveFile("Export report", "PDF document (*.pdf);;Web page (*.html);;Table (*.csv)", "resource_allocation_report.pdf")
+			if cFile = ""
+				return 0
+			ok
+			cMode = lower(RA_FileExtension(cFile))
+			if cMode != "pdf" and cMode != "html" and cMode != "csv"
+				cFile += ".pdf"
+				cMode = "pdf"
+			ok
+		ok
+		lOk = writeReport(cMode, cFile)
+		if cMode = "preview"
+			return 0
+		ok
+		if lOk
+			oProgress.setText("Report saved : " + cFile)
+		else
+			RA_Msg("The report could not be created :" + nl + cFile, "Sorry - export")
+		ok
+		return 0
+
+	# creates the report from the current results (cMode : pdf, html, csv or preview)
+	func writeReport cMode, cFile
+		aTable = []
+		for nSumRow = 0 to len(aAlgorithmNames) - 1
+			aLine = []
+			for nSumCol = 0 to 6
+				aLine + oSummary.oTable.item(nSumRow, nSumCol).text()
+			next
+			aTable + aLine
+		next
+		aBars = []
+		for nAlg = 1 to len(aAlgorithmNames)
+			aBar = [aAlgorithmNames[nAlg]]
+			for aData in [aStaticConData, aDynamicConData, aDynamicConWMCData]
+				if isNumber(aData[nAlg])
+					aBar + aData[nAlg]
+				else
+					aBar + 0
+				ok
+			next
+			aBars + aBar
+		next
+		cInfo = "Data file : "
+		if oCloudApp.cCurrentFile != ""
+			cInfo += RA_FileName(oCloudApp.cCurrentFile)
+		else
+			cInfo += "(not saved)"
+		ok
+		aServerRows = gridRows(1)
+		aUserRows = gridRows(2)
+		aVMRows = gridRows(3)
+		cInfo += "   -   " + len(aServerRows) + " servers, " + len(aUserRows) + " users, " + len(aVMRows) + " VM requests"
+		return RA_ExportReport(cMode, cFile, cInfo, aTable, aBars, bestLines(), aServerRows, aUserRows, aVMRows)
 
 	func closeWindow
 		if lBusy

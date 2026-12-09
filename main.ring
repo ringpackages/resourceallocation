@@ -4,6 +4,7 @@
 # Run :  ring main.ring
 
 load "guilib.ring"
+load "reportlib.ring"
 
 load "theme.ring"
 load "validate.ring"
@@ -16,6 +17,7 @@ load "ffd.ring"
 load "bfd.ring"
 load "wfd.ring"
 load "awfd.ring"
+load "export.ring"
 load "all.ring"
 load "cloudapp.ring"
 

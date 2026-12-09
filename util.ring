@@ -113,6 +113,26 @@ func RA_GetSaveFile cTitle, cFilter, cSuggested
 	RA_RememberFolder(cFile)
 	return cFile
 
+# The name of a file without its folder, and the extension of a file name (without the dot)
+func RA_FileName cPath
+	cNameOnly = cPath
+	for nPos = len(cPath) to 1 step -1
+		if cPath[nPos] = "/" or cPath[nPos] = "\"
+			cNameOnly = substr(cPath, nPos + 1)
+			exit
+		ok
+	next
+	return cNameOnly
+
+func RA_FileExtension cPath
+	cNameOnly = RA_FileName(cPath)
+	for nPos = len(cNameOnly) to 1 step -1
+		if cNameOnly[nPos] = "."
+			return substr(cNameOnly, nPos + 1)
+		ok
+	next
+	return ""
+
 # Splits a text at every cSeparator : "a|b||c" -> ["a", "b", "", "c"]
 func RA_Split cText, cSeparator
 	aParts = []

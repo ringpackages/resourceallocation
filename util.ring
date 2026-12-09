@@ -216,6 +216,17 @@ class GridWidget
 		RA_Msg(cError + nl + "The old value is kept.", "Sorry - invalid value")
 		return false
 
+	# puts a value back in a cell (and in the cache) without any check
+	func restoreCell nRow, nCol, cText
+		lBusy = true
+		oTable.item(nRow-1, nCol-1).setText(cText)
+		lBusy = false
+		aCache[nRow][nCol] = cText
+		if nCol = nStatusCol
+			paintStatus(oTable.item(nRow-1, nCol-1), cText)
+		ok
+		return 0
+
 	# checks (and cleans) the value of a cell, returns the error message or ""
 	# the clean value is saved in the cell and in the cache
 	func checkCell nRow, nCol, cText

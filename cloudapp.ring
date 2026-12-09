@@ -332,14 +332,107 @@ class CloudApp
 		on 1
 			lAccepted = oGridServers.cellChanged()
 		on 2
+			cOld = oldValue(2)
 			lAccepted = oGridSLA.cellChanged()
+			if lAccepted
+				lAccepted = slaCheckEdit(2, cOld)
+			ok
 		on 3
+			cOld = oldValue(3)
 			lAccepted = oGridVM.cellChanged()
+			if lAccepted
+				lAccepted = slaCheckEdit(3, cOld)
+			ok
 		off
 		if lAccepted
 			markModified()
 		ok
 		return 0
+
+	# the grids are used by number (1 = servers, 2 = users, 3 = virtual machines) :
+	# a grid object must not be passed to a function (Ring copies it)
+	func gridRow nGrid
+		switch nGrid
+		on 2
+			return oGridSLA.oTable.currentRow() + 1
+		on 3
+			return oGridVM.oTable.currentRow() + 1
+		off
+		return 0
+
+	func gridCol nGrid
+		switch nGrid
+		on 2
+			return oGridSLA.oTable.currentColumn() + 1
+		on 3
+			return oGridVM.oTable.currentColumn() + 1
+		off
+		return 0
+
+	func gridCached nGrid, nRow, nCol
+		switch nGrid
+		on 2
+			if nRow >= 1 and nCol >= 1 and nRow <= len(oGridSLA.aCache) and nCol <= len(oGridSLA.aRules)
+				return oGridSLA.aCache[nRow][nCol]
+			ok
+		on 3
+			if nRow >= 1 and nCol >= 1 and nRow <= len(oGridVM.aCache) and nCol <= len(oGridVM.aRules)
+				return oGridVM.aCache[nRow][nCol]
+			ok
+		off
+		return ""
+
+	func gridRestore nGrid, nRow, nCol, cText
+		switch nGrid
+		on 2
+			oGridSLA.restoreCell(nRow, nCol, cText)
+		on 3
+			oGridVM.restoreCell(nRow, nCol, cText)
+		off
+		return 0
+
+	# the last valid value of the cell that the user is editing
+	func oldValue nGrid
+		return gridCached(nGrid, gridRow(nGrid), gridCol(nGrid))
+
+	# SLA check of an edit that was accepted by the basic validation : an edit that makes the
+	# data break the SLA (a bigger request, another user, a lower maximum ...) is refused
+	# and the old value is restored. Returns true when the edit is kept.
+	func slaCheckEdit nGrid, cOld
+		if not lEnforceSLA
+			return true
+		ok
+		nRow = gridRow(nGrid)
+		nCol = gridCol(nGrid)
+		cNew = gridCached(nGrid, nRow, nCol)
+		if cNew = cOld
+			return true
+		ok
+		uI2Class()
+		aAfter = RA_SlaProblems(aSLA, aVM)
+		if nGrid = 2
+			aSLA[nRow][nCol] = cOld
+		else
+			aVM[nRow][nCol] = cOld
+		ok
+		aBefore = RA_SlaProblems(aSLA, aVM)
+		aNew = []
+		for cProblem in aAfter
+			if find(aBefore, cProblem) = 0
+				aNew + cProblem
+			ok
+		next
+		if len(aNew) = 0
+			return true
+		ok
+		gridRestore(nGrid, nRow, nCol, cOld)
+		cText = "This change breaks the SLA :" + nl + nl
+		for x = 1 to min(len(aNew), 4)
+			cText += "- " + aNew[x] + nl
+		next
+		cText += nl + "The old value is kept." + nl + "(Options > Enforce SLA limits switches this check off)"
+		RA_Msg(cText, "Sorry - SLA limit")
+		return false
 
 	# ------------------------------------------------------ unsaved changes
 	func markModified

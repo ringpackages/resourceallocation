@@ -7,6 +7,16 @@ Linear Programming (LP), First-Fit Decreasing (FFD), Best-Fit Decreasing (BFD), 
 and Almost-Worst-Fit Decreasing (AWFD) - using static consolidation, dynamic consolidation and dynamic
 consolidation with migration control, then compares the number of physical servers and migrations.
 
+## Install
+
+    ringpm install resourceallocation from ringpackages
+
+## Run
+
+    ringpm run resourceallocation
+
+Open `Database/demo_datacenter.dbf` (File > Restore) and click All Results.
+
 Features :
 
 * Servers, users (SLA limits) and VM requests in editable tables, with input validation (min/max, no empty values)
@@ -28,16 +38,6 @@ The report of the results (PDF, HTML or CSV) and the print preview:
 ![Resource Allocation - Report](images/report.png)
 
 ![Resource Allocation - Print preview](images/report_preview.png)
-
-## Install
-
-    ringpm install resourceallocation from ringpackages
-
-## Run
-
-    ringpm run resourceallocation
-
-Open `Database/demo_datacenter.dbf` (File > Restore) and click All Results.
 
 ## License
 

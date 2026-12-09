@@ -250,6 +250,6 @@ func RA_ExportReport cMode, cFile, cInfo, aSummary, aChart, aBest, aServers, aSL
 		oRepReport.preview()
 		return true
 	on "images"
-		return oRepReport.exportImages(cFile, 80) > 0
+		return oRepReport.exportImages(cFile, 110) > 0
 	off
 	return false

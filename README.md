@@ -23,6 +23,12 @@ Features :
 
 ![Resource Allocation - Shot3](images/resourceallocation3.png)
 
+The report of the results (PDF, HTML or CSV) and the print preview:
+
+![Resource Allocation - Report](images/report.png)
+
+![Resource Allocation - Print preview](images/report_preview.png)
+
 ## Install
 
     ringpm install resourceallocation from ringpackages

@@ -2,7 +2,7 @@
 #  - duplicate user names get a number (Test, Test2, ...)
 #  - the maximums of every user are raised to cover its VM requests (the server data and the VM
 #    requests are not touched, so the algorithms give the same results)
-# The originals are kept in Database/original_samples.
+# (One-off tool : the original copies were deleted, so it is kept only as a record of what was changed.)
 #
 #   ring tools/fix_samples.ring
 

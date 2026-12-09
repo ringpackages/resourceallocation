@@ -39,6 +39,6 @@ The report of the results (PDF, HTML or CSV) and the print preview:
 
 Open `Database/demo_datacenter.dbf` (File > Restore) and click All Results.
 
-## Build the package
+## License
 
-    ring tools/makepackage.ring
+    MIT License

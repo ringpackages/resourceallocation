@@ -152,7 +152,8 @@ func RA_CheckValue aRule, cText
 #   aVM  : [ID, ServerID, UserID(name), CPU, Memory, Storage, Bandwidth, Description]
 # Rules : every request must stay within the Max CPU / Memory / Storage / Bandwidth of its user,
 # a user can't have more virtual machines than Max VMs, and the user of a VM must exist.
-# (Max Hours is stored with the user but there is no per-user usage to compare with.)
+# Max Hours : the VMs of a user run from the first request of the user to the end of the list, the sum of the
+# Time spent rows after that request can't be more than the Max Hours of the user.
 # Returns a list of messages, empty when everything respects the SLA.
 func RA_SlaProblems aSLA, aVM
 	aList = []
@@ -170,6 +171,10 @@ func RA_SlaProblems aSLA, aVM
 	for r = 1 to len(aVM)
 		cUser = aVM[r][3]
 		if left(aVM[r][8], 10) = "Time spent"
+			if RA_TimeHours(aVM[r][8]) < 0
+				aList + ("Virtual machines - row " + r + " : the time '" + aVM[r][8] +
+						 "' is not valid, use the form Time spent (5) Mins - the unit is Secs, Mins, Hours or Days")
+			ok
 			loop
 		ok
 		nUser = 0
@@ -217,4 +222,59 @@ func RA_SlaProblems aSLA, aVM
 					 RA_CleanNumber(RA_Val(aSLA[u][3])))
 		ok
 	next
+	# Max Hours
+	for nHoursUser = 1 to len(aSLA)
+		nHoursFirst = 0
+		for nHoursRow = 1 to len(aVM)
+			if left(aVM[nHoursRow][8], 10) != "Time spent" and aVM[nHoursRow][3] = aSLA[nHoursUser][2]
+				nHoursFirst = nHoursRow
+				exit
+			ok
+		next
+		if nHoursFirst = 0
+			loop
+		ok
+		nHoursTotal = 0
+		for nHoursRow = nHoursFirst + 1 to len(aVM)
+			if left(aVM[nHoursRow][8], 10) = "Time spent"
+				nHoursOne = RA_TimeHours(aVM[nHoursRow][8])
+				if nHoursOne > 0
+					nHoursTotal += nHoursOne
+				ok
+			ok
+		next
+		nHoursMax = RA_Val(aSLA[nHoursUser][8])
+		if nHoursTotal > nHoursMax + 0.000001
+			aList + ("Users - the VMs of " + aSLA[nHoursUser][2] + " run for " + RA_CleanNumber(nHoursTotal) +
+					 " hours (from request " + nHoursFirst + " to the end), but the maximum is " +
+					 RA_CleanNumber(nHoursMax) + " hours")
+		ok
+	next
 	return aList
+
+# The hours of a Time spent text like "Time spent (90) Mins" : -1 when the text is not valid
+func RA_TimeHours cTimeText
+	nOpen = substr(cTimeText, "(")
+	nClose = substr(cTimeText, ")")
+	if nOpen = 0 or nClose < nOpen + 2
+		return -1
+	ok
+	cAmount = trim(substr(cTimeText, nOpen + 1, nClose - nOpen - 1))
+	if not RA_IsNumber(cAmount)
+		return -1
+	ok
+	nAmount = number(cAmount)
+	if nAmount < 0
+		return -1
+	ok
+	cUnit = lower(trim(substr(cTimeText, nClose + 1)))
+	if cUnit = "secs" or cUnit = "sec"
+		return nAmount / 3600
+	but cUnit = "mins" or cUnit = "min"
+		return nAmount / 60
+	but cUnit = "hours" or cUnit = "hour" or cUnit = "hrs"
+		return nAmount
+	but cUnit = "days" or cUnit = "day"
+		return nAmount * 24
+	ok
+	return -1

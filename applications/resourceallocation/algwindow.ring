@@ -206,7 +206,8 @@ class AlgorithmWindow from RABaseClass
 							exit
 						ok
 						loadSolution(x3)
-						for x2 in candidateServers()
+						aCandidates = candidateServers()
+						for x2 in aCandidates
 							placeVMAndSave(x2)
 						next
 					next
@@ -275,7 +276,8 @@ class AlgorithmWindow from RABaseClass
 							else
 								cOldServerID = ""
 							ok
-							for x2 in candidateServers()
+							aCandidates = candidateServers()
+							for x2 in aCandidates
 								loadServerData(x2)
 								saveState()
 								vmBind2Server()

@@ -39,7 +39,7 @@ aBest = oAll.bestLines()
 check("3 best lines", len(aBest) = 3)
 see aBest[1] + nl + aBest[2] + nl + aBest[3] + nl
 check("best static is 3 servers", substr(aBest[1], "3 servers") > 0)
-check("servers rows", len(oAll.gridRows(1)) = 5)
+check("servers rows", len(oAll.gridRows(1)) = 4)
 check("users rows", len(oAll.gridRows(2)) = 6)
 check("vm rows", len(oAll.gridRows(3)) = 12)
 check("server row has 6 cells", len(oAll.gridRows(1)[1]) = 6)

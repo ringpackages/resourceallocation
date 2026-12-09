@@ -15,8 +15,7 @@ aServers = [
 	["1", "16", "64", "2000", "1000", "0"],
 	["2", "8", "32", "1000", "500", "0"],
 	["3", "8", "32", "1000", "500", "0"],
-	["4", "4", "16", "500", "250", "0"],
-	["5", "4", "16", "500", "250", "0"]
+	["4", "4", "16", "500", "250", "0"]
 ]
 
 # [ID, name, max VMs, max CPU, max memory, max storage, max bandwidth, max hours]
@@ -31,7 +30,7 @@ aUsers = [
 
 # [ID, server, user, CPU, memory, storage, bandwidth, description]
 # The Time spent rows make time pass : Dina's VM (Max Hours 24) is released after the first day and Farid's VM
-# (Max Hours 48) after the second one, so VM 7, created after the first day, can use the freed capacity.
+# (Max Hours 48) after the second one, so the servers they used are free for the VMs created later.
 aVMs = [
 	["1", "Not-Determined", "Grace", "12", "24", "400", "300", "Create Request"],
 	["2", "Not-Determined", "Alice", "4",  "16", "200", "100", "Create Request"],

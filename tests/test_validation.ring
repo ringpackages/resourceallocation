@@ -64,7 +64,7 @@ aR = RA_CheckValue(aCPU, "002.50")
 check("clean number 002.50 -> 2.5", aR[2] = "2.5")
 
 see nl + "--- grid edits ---" + nl
-oCloudApp.restoreFromFile("B:/newpro/new_resourceallocation2/Database/test9.dbf")
+oCloudApp.restoreFromFile("Database/test9.dbf")
 nBoxes = 0
 check("sample data passes validateAll", oCloudApp.validateAll())
 check("no message box for valid data", nBoxes = 0)

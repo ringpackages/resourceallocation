@@ -6,7 +6,7 @@ aPackageInfo = [
 	:email = "msfclipper@yahoo.com",
 	:license = "MIT License",
 	:version = "1.0.0",
-	:ringversion = "1.29",
+	:ringversion = "1.28",
 	:versions = 	[
 		[
 			:version = "1.0.0",

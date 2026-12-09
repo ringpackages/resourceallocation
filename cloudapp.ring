@@ -629,7 +629,14 @@ class CloudApp
 	func deleteServer
 		nValue = oGridServers.value()
 		if nValue > 0
+			cServerID = oGridServers.cell(nValue, 1)
 			oGridServers.deleteItem(nValue)
+			# the VM rows that point to this server are free again
+			for x = 1 to oGridVM.itemCount()
+				if oGridVM.cell(x, 2) = cServerID
+					oGridVM.restoreCell(x, 2, "Not-Determined")
+				ok
+			next
 			markModified()
 			showStatus("Server deleted")
 		else
@@ -648,9 +655,37 @@ class CloudApp
 	func deleteSLA
 		nValue = oGridSLA.value()
 		if nValue > 0
+			cUserName = oGridSLA.cell(nValue, 2)
+			# the requests of the user can't stay without it
+			nRequests = 0
+			aIDs = []
+			for x = 1 to oGridVM.itemCount()
+				if oGridVM.cell(x, 3) = cUserName
+					nRequests++
+					if find(aIDs, oGridVM.cell(x, 1)) = 0
+						aIDs + oGridVM.cell(x, 1)
+					ok
+				ok
+			next
+			if nRequests > 0
+				if not RA_AskYesNo("The user " + cUserName + " owns " + len(aIDs) + " virtual machine(s) with " +
+						nRequests + " request(s)." + nl + nl +
+						"Delete the user together with these requests ?", "Delete user")
+					return 0
+				ok
+				for x = oGridVM.itemCount() to 1 step -1
+					if oGridVM.cell(x, 3) = cUserName
+						oGridVM.deleteItem(x)
+					ok
+				next
+			ok
 			oGridSLA.deleteItem(nValue)
 			markModified()
-			showStatus("User deleted")
+			if nRequests > 0
+				showStatus("User " + cUserName + " deleted with " + nRequests + " request(s)")
+			else
+				showStatus("User " + cUserName + " deleted")
+			ok
 		else
 			RA_Msg("No SLA is selected to be deleted ", "Sorry ")
 		ok
@@ -731,7 +766,13 @@ class CloudApp
 		next
 
 	func saveToDatabase
-		cFile = RA_GetSaveFile("Save data to database file", "Database (*.dbf)")
+		# the dialog proposes the file that was last saved or restored
+		cSuggested = ""
+		if cCurrentFile != ""
+			RA_RememberFolder(cCurrentFile)
+			cSuggested = substr(cCurrentFile, len(RA_StartFolder()) + 2)
+		ok
+		cFile = RA_GetSaveFile("Save data to database file", "Database (*.dbf)", cSuggested)
 		if cFile = ""
 			return false
 		ok

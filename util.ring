@@ -9,12 +9,17 @@ QMSG_SAVE = 2048
 QMSG_DISCARD = 8388608
 QMSG_CANCEL = 4194304
 QMSG_QUESTION = 4
+QMSG_YES = 16384
+QMSG_NO = 65536
 QMSG_INFORMATION = 1
 QMSG_WARNING = 2
 QMSG_CRITICAL = 3
 
 # the answer of RA_Ask3 is forced to this value when it is not empty (used by the tests)
 cRAAutoAnswer = ""
+
+# the folder of the last file chosen in a file dialog
+cRALastFolder = ""
 
 # Qt::AlignLeft | Qt::AlignVCenter
 QT_ALIGN_LEFT_VCENTER = 129
@@ -41,6 +46,21 @@ func RA_Ask3 cText, cTitle
 	ok
 	return "cancel"
 
+# Question with the buttons Yes / No : returns true for Yes
+# (cRAAutoAnswer = "yes" / "no" answers it without a box, used by the tests)
+func RA_AskYesNo cText, cTitle
+	if cRAAutoAnswer = "yes"
+		return true
+	but cRAAutoAnswer = "no"
+		return false
+	ok
+	oBox = new qMessageBox(oMainWindow)
+	oBox.setWindowTitle(cTitle)
+	oBox.setText(cText)
+	oBox.setIcon(QMSG_QUESTION)
+	oBox.setStandardButtons(QMSG_YES + QMSG_NO)
+	return oBox.exec() = QMSG_YES
+
 func RA_Msg cText, cTitle
 	nIcon = QMSG_INFORMATION
 	if substr(cTitle, "Sorry") > 0
@@ -56,13 +76,42 @@ func RA_Msg cText, cTitle
 		exec()
 	}
 
+# The folder where the file dialogs start : the last folder used, else the Database folder of the program
+func RA_StartFolder
+	if cRALastFolder != "" and direxists(cRALastFolder)
+		return cRALastFolder
+	ok
+	cFolder = currentdir() + "/Database"
+	if direxists(cFolder)
+		return cFolder
+	ok
+	return currentdir()
+
+# remember the folder of the file that the user chose
+func RA_RememberFolder cFile
+	for x = len(cFile) to 1 step -1
+		if cFile[x] = "/" or cFile[x] = "\"
+			cRALastFolder = left(cFile, x - 1)
+			return
+		ok
+	next
+
 func RA_GetOpenFile cTitle, cFilter
 	oDlg = new qFileDialog(oMainWindow)
-	return oDlg.getOpenFileName(oMainWindow, cTitle, currentDir(), cFilter)
+	cFile = oDlg.getOpenFileName(oMainWindow, cTitle, RA_StartFolder() + "/", cFilter)
+	RA_RememberFolder(cFile)
+	return cFile
 
-func RA_GetSaveFile cTitle, cFilter
+# cSuggested : the file name proposed in the dialog (optional)
+func RA_GetSaveFile cTitle, cFilter, cSuggested
 	oDlg = new qFileDialog(oMainWindow)
-	return oDlg.getSaveFileName(oMainWindow, cTitle, currentDir(), cFilter)
+	cStart = RA_StartFolder() + "/"
+	if cSuggested != ""
+		cStart += cSuggested
+	ok
+	cFile = oDlg.getSaveFileName(oMainWindow, cTitle, cStart, cFilter)
+	RA_RememberFolder(cFile)
+	return cFile
 
 # Text -> number, 0 when the text is not a number
 # (Ring's number() raises an error for text like "---")

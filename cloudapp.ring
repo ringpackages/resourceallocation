@@ -1,0 +1,529 @@
+# Main window of the program (converted from the CloudApp class of MAIN.PRG)
+
+# the main window is global: message boxes, file dialogs and the UI helpers use it as the parent
+oMainWindow = NULL
+
+class CloudApp
+
+	aServers = []
+	aSLA = []
+	aVM = []
+
+	oWin
+	oStatus
+	oGridServers
+	oGridSLA
+	oGridVM
+	oListAlgorithm
+	oListConsolidation
+	oLblDate
+	oLblClock
+	oTimer
+	oTileServers
+	oTileUsers
+	oTileVMs
+	oTileCPU
+	aButtons = []     # [method name, button] (used by the tests)
+
+	# ------------------------------------------------------------------ UI
+	func showWindow
+		if isObject(oWin)
+			if oWin.isVisible()
+				return 0
+			ok
+		ok
+
+		oWin = new qMainWindow()
+		oMainWindow = oWin
+		oWin.setWindowTitle("Resource Allocation for Cloud Applications")
+		oWin.setWindowIcon(RA_AppIcon())
+		RA_Theme(oWin)
+		oWin.resize(1360, 820)
+
+		buildMenu()
+		oStatus = new qStatusBar(oWin)
+		oStatus.showMessage("Ready", 0)
+		oWin.setStatusBar(oStatus)
+
+		oRoot = new qWidget()
+		oRoot.setObjectName("root")
+		oRootLay = new qVBoxLayout()
+		oRootLay.setContentsMargins(0, 0, 0, 0)
+		oRootLay.setSpacing(0)
+		oRoot.setLayout(oRootLay)
+		oRootLay.addWidget(buildHeader())
+		oBody = buildBody()
+		oRootLay.addWidget(oBody)
+		oRootLay.setStretchFactor(oBody, 1)
+		oWin.setCentralWidget(oRoot)
+
+		updateClock()
+		oTimer = new qTimer(oWin)
+		oTimer.setInterval(1000)
+		oTimer.setTimeoutEvent("oCloudApp.updateClock()")
+		oTimer.start()
+
+		oWin.showMaximized()
+		return 0
+
+	func buildMenu
+		oMenuBar = new qMenuBar(oWin)
+		oMenuFile = oMenuBar.addMenu("File")
+		addMenuAction(oMenuFile, "Save data to database file...", "oCloudApp.saveToDatabase()")
+		addMenuAction(oMenuFile, "Restore data from database file...", "oCloudApp.restoreFromDatabase()")
+		oMenuFile.addSeparator()
+		addMenuAction(oMenuFile, "Exit", "oCloudApp.closeWindow()")
+		oMenuHelp = oMenuBar.addMenu("Help")
+		addMenuAction(oMenuHelp, "About", "oCloudApp.about()")
+		oWin.setMenuBar(oMenuBar)
+
+	func addMenuAction oMenu, cText, cEvent
+		oAction = new qAction(oWin)
+		oAction.setText(cText)
+		oAction.setClickEvent(cEvent)
+		oMenu.addAction(oAction)
+
+	# dark gradient band : logo, title and the date / clock
+	func buildHeader
+		oHeader = new qWidget()
+		oHeader.setObjectName("header")
+		oHeader.setFixedHeight(84)
+		oLay = new qHBoxLayout()
+		oLay.setContentsMargins(28, 0, 28, 0)
+		oLay.setSpacing(24)
+		oHeader.setLayout(oLay)
+
+		oLogo = new qLabel(oWin)
+		oLogo.setPixmap(RA_LogoPixmap(52))
+		oLay.addWidget(oLogo)
+
+		oTexts = new qVBoxLayout()
+		oTexts.setSpacing(0)
+		oTexts.addWidget(RA_Label("Resource Allocation for Cloud Applications", "appTitle"))
+		oTexts.addWidget(RA_Label("Virtual machine placement and server consolidation", "appSub"))
+		oLay.addLayout(oTexts)
+		oLay.addStretch(1)
+
+		# statistics
+		oTileServers = RA_HeaderStat("Physical servers")
+		oTileUsers = RA_HeaderStat("Users")
+		oTileVMs = RA_HeaderStat("VM requests")
+		oTileCPU = RA_HeaderStat("CPU capacity (GHz)")
+		aStats = [oTileServers, oTileUsers, oTileVMs, oTileCPU]
+		for x = 1 to 4
+			if x > 1
+				oLine = new qFrame(oWin, 0)
+				oLine.setObjectName("statSeparator")
+				oLine.setFixedSize(1, 38)
+				oLay.addWidget(oLine)
+			ok
+			oLay.addWidget(aStats[x].widget())
+		next
+		oLay.addSpacing(10)
+
+		oTime = new qVBoxLayout()
+		oTime.setSpacing(0)
+		oLblClock = RA_Label("", "clock")
+		oLblClock.setAlignment(130)
+		oLblDate = RA_Label("", "date")
+		oLblDate.setAlignment(130)
+		oTime.addWidget(oLblClock)
+		oTime.addWidget(oLblDate)
+		oLay.addLayout(oTime)
+		return oHeader
+
+	func buildBody
+		oBody = new qWidget()
+		oBodyLay = new qVBoxLayout()
+		oBodyLay.setContentsMargins(24, 18, 24, 12)
+		oBodyLay.setSpacing(16)
+		oBody.setLayout(oBodyLay)
+
+		# data on the left, allocation controls on the right
+		oMainHost = new qWidget()
+		oMainLay = new qHBoxLayout()
+		oMainLay.setContentsMargins(0, 0, 0, 0)
+		oMainLay.setSpacing(16)
+		oMainHost.setLayout(oMainLay)
+		oLeft = buildDataPanel()
+		oRight = buildRunPanel()
+		oMainLay.addWidget(oLeft)
+		oMainLay.setStretchFactor(oLeft, 1)
+		oMainLay.addWidget(oRight)
+		oBodyLay.addWidget(oMainHost)
+		oBodyLay.setStretchFactor(oMainHost, 1)
+		return oBody
+
+	# the three grids, each one inside a card
+	func buildDataPanel
+		oHost = new qWidget()
+		oLay = new qVBoxLayout()
+		oLay.setContentsMargins(0, 0, 0, 0)
+		oLay.setSpacing(16)
+		oHost.setLayout(oLay)
+
+		oCard1 = new Card("Physical servers", "CPU in GHz - memory and storage in GB - bandwidth in MBps")
+		oCard1.addButton(newButton("+ Add Server", "primary", "addServer"))
+		oCard1.addButton(newButton("Delete", "danger", "deleteServer"))
+		oGridServers = new GridWidget(
+			["ID", "CPU (GHz)", "Memory (GB)", "Storage (GB)", "Bandwidth (MBps)", "VM Counter"], 0)
+		oCard1.addBody(oGridServers.widget())
+
+		oCard2 = new Card("Users", "Service level agreements : the maximum resources of every user")
+		oCard2.addButton(newButton("+ Add User", "primary", "addSLA"))
+		oCard2.addButton(newButton("Delete", "danger", "deleteSLA"))
+		oGridSLA = new GridWidget(
+			["ID", "User Name", "Max. VMs", "Max. CPU (GHz)", "Max. Memory (GB)", "Max. Storage (GB)",
+			 "Max. Bandwidth (MBps)", "Max. Hours"], 0)
+		oCard2.addBody(oGridSLA.widget())
+
+		oCard3 = new Card("Virtual machines", "Select the user in the Users table before creating a VM")
+		oCard3.addButton(newButton("+ Create VM", "primary", "createVM"))
+		oCard3.addButton(newButton("Update VM", "", "updateVM"))
+		oCard3.addButton(newButton("VM Usage", "", "vmUsage"))
+		oCard3.addButton(newButton("Time Spent", "", "timeSpent"))
+		oCard3.addButton(newButton("Delete", "danger", "deleteVM"))
+		oGridVM = new GridWidget(
+			["ID", "Server ID", "User ID", "CPU (GHz)", "Memory (GB)", "Storage (GB)", "Bandwidth (MBps)",
+			 "Description"], 8)
+		oCard3.addBody(oGridVM.widget())
+
+		oLay.addWidget(oCard1.widget())
+		oLay.addWidget(oCard2.widget())
+		oLay.addWidget(oCard3.widget())
+		oLay.setStretchFactor(oCard1.widget(), 2)
+		oLay.setStretchFactor(oCard2.widget(), 2)
+		oLay.setStretchFactor(oCard3.widget(), 3)
+		return oHost
+
+	# algorithm / consolidation lists, the run buttons and the database buttons
+	func buildRunPanel
+		oHost = new qWidget()
+		oHost.setFixedWidth(400)
+		oLay = new qVBoxLayout()
+		oLay.setContentsMargins(0, 0, 0, 0)
+		oLay.setSpacing(16)
+		oHost.setLayout(oLay)
+
+		oRun = new Card("Resource allocation", "Choose an algorithm and a consolidation policy")
+		oBox = new qVBoxLayout()
+		oBox.setSpacing(6)
+
+		oBox.addWidget(RA_Label("ALGORITHM", "fieldLabel"))
+		oListAlgorithm = newList(["Linear Programming", "First-fit decreasing (FFD)",
+			"Best-fit decreasing (BFD)", "Worst-fit decreasing (WFD)",
+			"Almost worst-fit decreasing (AWFD)"], 216)
+		oBox.addWidget(oListAlgorithm)
+		oBox.addSpacing(6)
+
+		oBox.addWidget(RA_Label("CONSOLIDATION", "fieldLabel"))
+		oListConsolidation = newList(["Static consolidation", "Dynamic consolidation",
+			"Dynamic consolidation with migration control"], 132)
+		oBox.addWidget(oListConsolidation)
+		oBox.addSpacing(10)
+
+		oBtnRun = newButton("Run Algorithm", "primary", "runAlgorithm")
+		oBtnRun.setMinimumHeight(40)
+		oBtnAll = newButton("All Results", "", "allResults")
+		oBtnAll.setMinimumHeight(40)
+		oBox.addWidget(oBtnRun)
+		oBox.addWidget(oBtnAll)
+		oRun.addLayoutBody(oBox)
+
+		oData = new Card("Database file", "Keep the servers, users and VMs in a .dbf file")
+		oBox2 = new qVBoxLayout()
+		oBox2.setSpacing(8)
+		oBtnSave = newButton("Save data to database file", "", "saveToDatabase")
+		oBtnRestore = newButton("Restore data from database file", "", "restoreFromDatabase")
+		oBtnSave.setMinimumHeight(38)
+		oBtnRestore.setMinimumHeight(38)
+		oBox2.addWidget(oBtnSave)
+		oBox2.addWidget(oBtnRestore)
+		oData.addLayoutBody(oBox2)
+
+		oLay.addWidget(oRun.widget())
+		oLay.addWidget(oData.widget())
+		oLay.addStretch(1)
+		return oHost
+
+	func newList aItems, nHeight
+		oList = new qListWidget(oWin)
+		for cItem in aItems
+			oList.addItem(cItem)
+		next
+		oList.setCurrentRow(0, 3)
+		oList.setFixedHeight(nHeight)
+		oList.setWordWrap(true)
+		return oList
+
+	# the event calls the method named cMethod of the global object oCloudApp
+	func newButton cText, cName, cMethod
+		oButton = RA_Button(cText, cName, "oCloudApp." + cMethod + "()")
+		oButton.setMinimumHeight(34)
+		aButtons + [cMethod, oButton]
+		return oButton
+
+	func showStatus cMessage
+		if isObject(oStatus)
+			oStatus.showMessage(cMessage, 5000)
+		ok
+		refreshStats()
+
+	func closeWindow
+		oWin.close()
+		return 0
+
+	func about
+		RA_Msg("Resource Allocation for Cloud Applications" + nl +
+			   "Places virtual machines on physical servers and compares the" + nl +
+			   "LP, FFD, BFD, WFD and AWFD algorithms with three consolidation policies." + nl + nl +
+			   "Converted from PWCT / Harbour to Ring and RingQt.", "About")
+		return 0
+
+	func updateClock
+		oLblDate.setText(date())
+		oLblClock.setText(time())
+		refreshStats()
+		return 0
+
+	# the numbers of the tiles at the top of the window
+	func refreshStats
+		if not isObject(oGridServers)
+			return 0
+		ok
+		oTileServers.setValue("" + oGridServers.itemCount())
+		oTileUsers.setValue("" + oGridSLA.itemCount())
+		oTileVMs.setValue("" + oGridVM.itemCount())
+		nCPU = 0
+		for x = 1 to oGridServers.itemCount()
+			nCPU += RA_Val(oGridServers.cell(x, 2))
+		next
+		if nCPU = floor(nCPU)
+			oTileCPU.setValue("" + floor(nCPU))
+		else
+			oTileCPU.setValue("" + nCPU)
+		ok
+		return 0
+
+	# ------------------------------------------------------------- servers
+	# next ID = the biggest ID used (or the number of rows) + 1
+	func nextID oGrid
+		nMax = oGrid.itemCount()
+		nNewMax = nMax
+		for x = 1 to nMax
+			nNewValue = RA_Val(oGrid.cell(x, 1))
+			if nNewValue > nNewMax
+				nNewMax = nNewValue
+			ok
+		next
+		nNewMax = nNewMax + 1
+		return trim("" + nNewMax)
+
+	func addServer
+		cMax = nextID(oGridServers)
+		oGridServers.addItem([cMax, "2.4", "4", "120", "100", "0"])
+		showStatus("Server " + cMax + " added")
+		return 0
+
+	func deleteServer
+		nValue = oGridServers.value()
+		if nValue > 0
+			oGridServers.deleteItem(nValue)
+			showStatus("Server deleted")
+		else
+			RA_Msg("No server is selected to be deleted ", "Sorry ")
+		ok
+		return 0
+
+	# ----------------------------------------------------------------- SLA
+	func addSLA
+		cMax = nextID(oGridSLA)
+		oGridSLA.addItem([cMax, "Test", "10", "2.4", "4", "50", "100", "240"])
+		showStatus("User " + cMax + " added")
+		return 0
+
+	func deleteSLA
+		nValue = oGridSLA.value()
+		if nValue > 0
+			oGridSLA.deleteItem(nValue)
+			showStatus("User deleted")
+		else
+			RA_Msg("No SLA is selected to be deleted ", "Sorry ")
+		ok
+		return 0
+
+	# ------------------------------------------------------ virtual machines
+	func createVM
+		nValue = oGridSLA.value()
+		if nValue = 0
+			RA_Msg("You must select the user first ", "Sorry ")
+			return 0
+		ok
+		cUserName = oGridSLA.cell(nValue, 2)
+		cMax = nextID(oGridVM)
+		oGridVM.addItem([cMax, "Not-Determined", cUserName, "2.4", "4", "20", "100", "Create Request"])
+		showStatus("VM " + cMax + " created for " + cUserName)
+		return 0
+
+	func deleteVM
+		nValue = oGridVM.value()
+		if nValue > 0
+			oGridVM.deleteItem(nValue)
+			showStatus("Request deleted")
+		else
+			RA_Msg("No request is selected to be deleted ", "Sorry ")
+		ok
+		return 0
+
+	# add a new request (same VM ID) for the selected VM
+	func addVMRequest cDescription, cNoSelectionMsg
+		nValue = oGridVM.value()
+		if nValue > 0
+			cID = oGridVM.cell(nValue, 1)
+			cUserName = oGridVM.cell(nValue, 3)
+			oGridVM.addItem([cID, "Not-Determined", cUserName, "2.4", "4", "20", "100", cDescription])
+			showStatus(cDescription + " added for VM " + cID)
+		else
+			RA_Msg(cNoSelectionMsg, "Sorry ")
+		ok
+		return 0
+
+	func updateVM
+		return addVMRequest("Update Request", "No request is selected to be updated ")
+
+	func vmUsage
+		return addVMRequest("VM Usage", "No VM request is selected to be used ")
+
+	func timeSpent
+		oGridVM.addItem(["---", "---", "---", "---", "---", "---", "---", "Time spent (1) Mins"])
+		showStatus("Time spent request added")
+		return 0
+
+	# --------------------------------------------------------- database file
+	func saveGridToDbf oDbf, nRecType, oGrid
+		nMax = oGrid.itemCount()
+		for x = 1 to nMax
+			oDbf.addRecord(nRecType, oGrid.item(x))
+		next
+
+	func saveToDatabase
+		cFile = RA_GetSaveFile("Save data to database file", "Database (*.dbf)")
+		if cFile = ""
+			return 0
+		ok
+		return saveToFile(cFile)
+
+	func saveToFile cFile
+		if not (lower(right(cFile, 4)) = ".dbf")
+			cFile += ".dbf"
+		ok
+		oDbf = new DbfFile
+		oDbf.useProgramStructure()
+		saveGridToDbf(oDbf, 1, oGridServers)
+		saveGridToDbf(oDbf, 2, oGridSLA)
+		saveGridToDbf(oDbf, 3, oGridVM)
+		if oDbf.save(cFile)
+			showStatus("Data saved to " + cFile)
+			RA_Msg("Program data saved to the file " + cFile, " Ok ")
+		else
+			RA_Msg("Can't write the file " + cFile, "Error")
+		ok
+		return 0
+
+	func restoreFromDatabase
+		cFile = RA_GetOpenFile("Restore data from database file", "Database (*.dbf)")
+		if cFile = ""
+			return 0
+		ok
+		return restoreFromFile(cFile)
+
+	func restoreFromFile cFile
+		if not fexists(cFile)
+			return 0
+		ok
+		oDbf = new DbfFile
+		if not oDbf.loadFile(cFile)
+			RA_Msg("Can't read the file " + cFile, "Error")
+			return 0
+		ok
+		nRecType = oDbf.fieldIndex("RecType")
+		nF1 = oDbf.fieldIndex("F1")
+		if nRecType = 0 or nF1 = 0
+			RA_Msg("The file " + cFile + " is not a valid program data file", "Error")
+			return 0
+		ok
+		oGridServers.deleteAllItems()
+		oGridSLA.deleteAllItems()
+		oGridVM.deleteAllItems()
+		for aRec in oDbf.aRecords
+			aValues = []
+			for x = 0 to 7
+				if nF1 + x <= len(aRec)
+					aValues + trim(aRec[nF1 + x])
+				else
+					aValues + ""
+				ok
+			next
+			switch number(trim(aRec[nRecType]))
+			on 1
+				aServer = []
+				for x = 1 to 6
+					aServer + aValues[x]
+				next
+				oGridServers.addItem(aServer)
+			on 2
+				oGridSLA.addItem(aValues)
+			on 3
+				oGridVM.addItem(aValues)
+			off
+		next
+		showStatus("Data restored from " + cFile)
+		RA_Msg("Program data restored from the file " + cFile, " Ok ")
+		return 0
+
+	# ------------------------------------------------------------ algorithms
+	# copy the grids content to the lists used by the algorithms
+	func uI2Class
+		aServers = []
+		aSLA = []
+		aVM = []
+		for x = 1 to oGridServers.itemCount()
+			aServers + oGridServers.item(x)
+		next
+		for x = 1 to oGridSLA.itemCount()
+			aSLA + oGridSLA.item(x)
+		next
+		for x = 1 to oGridVM.itemCount()
+			aVM + oGridVM.item(x)
+		next
+		return 0
+
+	func runAlgorithm
+		nAlgorithm = oListAlgorithm.currentRow() + 1
+		nConsolidation = oListConsolidation.currentRow() + 1
+		uI2Class()
+		switch nAlgorithm
+		on 1
+			startAlgorithm(oLP, nConsolidation)
+		on 2
+			startAlgorithm(oFFD, nConsolidation)
+		on 3
+			startAlgorithm(oBFD, nConsolidation)
+		on 4
+			startAlgorithm(oWFD, nConsolidation)
+		on 5
+			startAlgorithm(oAWFD, nConsolidation)
+		off
+		return 0
+
+	func startAlgorithm oAlg, nConsolidation
+		oAlg.aServers = aServers
+		oAlg.aSLA = aSLA
+		oAlg.aVM = aVM
+		oAlg.nConsolidation = nConsolidation
+		oAlg.showWindow()
+		return 0
+
+	func allResults
+		oAll.showWindow()
+		return 0

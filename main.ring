@@ -9,7 +9,7 @@ load "guilib.ring"
 
 load "theme.ring"
 load "util.ring"
-load "dbf.ring"
+load "dbflib.ring"
 load "rabase.ring"
 load "algwindow.ring"
 load "lp.ring"

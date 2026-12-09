@@ -400,10 +400,17 @@ class CloudApp
 		return 0
 
 	# --------------------------------------------------------- database file
+	# The data is stored with DBFLib in one DBF table :
+	#   RecType N(3)  (1 = server, 2 = user, 3 = VM request)  +  F1..F12 C(50)
 	func saveGridToDbf oDbf, nRecType, oGrid
 		nMax = oGrid.itemCount()
 		for x = 1 to nMax
-			oDbf.addRecord(nRecType, oGrid.item(x))
+			aRow = oGrid.item(x)
+			oDbf.append()
+			oDbf.replace("RecType", nRecType)
+			for nField = 1 to len(aRow)
+				oDbf.replace("F" + nField, aRow[nField])
+			next
 		next
 
 	func saveToDatabase
@@ -417,17 +424,23 @@ class CloudApp
 		if not (lower(right(cFile, 4)) = ".dbf")
 			cFile += ".dbf"
 		ok
-		oDbf = new DbfFile
-		oDbf.useProgramStructure()
-		saveGridToDbf(oDbf, 1, oGridServers)
-		saveGridToDbf(oDbf, 2, oGridSLA)
-		saveGridToDbf(oDbf, 3, oGridVM)
-		if oDbf.save(cFile)
-			showStatus("Data saved to " + cFile)
-			RA_Msg("Program data saved to the file " + cFile, " Ok ")
-		else
-			RA_Msg("Can't write the file " + cFile, "Error")
-		ok
+		aStructure = [ ["RecType", "N", 3, 0] ]
+		for x = 1 to 12
+			aStructure + ["F" + x, "C", 50, 0]
+		next
+		oDbf = new DBFFile
+		try
+			oDbf.create(cFile, aStructure)
+			saveGridToDbf(oDbf, 1, oGridServers)
+			saveGridToDbf(oDbf, 2, oGridSLA)
+			saveGridToDbf(oDbf, 3, oGridVM)
+			oDbf.close()
+		catch
+			RA_Msg("Can't write the file " + cFile + nl + cCatchError, "Error")
+			return 0
+		done
+		showStatus("Data saved to " + cFile)
+		RA_Msg("Program data saved to the file " + cFile, " Ok ")
 		return 0
 
 	func restoreFromDatabase
@@ -441,42 +454,47 @@ class CloudApp
 		if not fexists(cFile)
 			return 0
 		ok
-		oDbf = new DbfFile
-		if not oDbf.loadFile(cFile)
-			RA_Msg("Can't read the file " + cFile, "Error")
+		oDbf = new DBFFile
+		try
+			oDbf.open(cFile)
+		catch
+			RA_Msg("Can't read the file " + cFile + nl + cCatchError, "Error")
 			return 0
-		ok
-		nRecType = oDbf.fieldIndex("RecType")
-		nF1 = oDbf.fieldIndex("F1")
-		if nRecType = 0 or nF1 = 0
+		done
+		if oDbf.findFieldIndex("RecType") = 0 or oDbf.findFieldIndex("F1") = 0
+			oDbf.close()
 			RA_Msg("The file " + cFile + " is not a valid program data file", "Error")
 			return 0
 		ok
 		oGridServers.deleteAllItems()
 		oGridSLA.deleteAllItems()
 		oGridVM.deleteAllItems()
-		for aRec in oDbf.aRecords
-			aValues = []
-			for x = 0 to 7
-				if nF1 + x <= len(aRec)
-					aValues + trim(aRec[nF1 + x])
-				else
-					aValues + ""
-				ok
-			next
-			switch number(trim(aRec[nRecType]))
-			on 1
-				aServer = []
-				for x = 1 to 6
-					aServer + aValues[x]
+		while not oDbf.isEof()
+			if not oDbf.isDeleted()
+				aValues = []
+				for x = 1 to 8
+					if oDbf.findFieldIndex("F" + x) != 0
+						aValues + trim(oDbf.fieldGet("F" + x))
+					else
+						aValues + ""
+					ok
 				next
-				oGridServers.addItem(aServer)
-			on 2
-				oGridSLA.addItem(aValues)
-			on 3
-				oGridVM.addItem(aValues)
-			off
-		next
+				switch RA_Val(oDbf.fieldGet("RecType"))
+				on 1
+					aServer = []
+					for x = 1 to 6
+						aServer + aValues[x]
+					next
+					oGridServers.addItem(aServer)
+				on 2
+					oGridSLA.addItem(aValues)
+				on 3
+					oGridVM.addItem(aValues)
+				off
+			ok
+			oDbf.skip(1)
+		end
+		oDbf.close()
 		showStatus("Data restored from " + cFile)
 		RA_Msg("Program data restored from the file " + cFile, " Ok ")
 		return 0

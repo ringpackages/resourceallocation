@@ -217,7 +217,12 @@ class CloudApp
 		oCard3.addButton(newButton("+ Create VM", "primary", "createVM"))
 		oCard3.addButton(newButton("Update VM", "", "updateVM"))
 		oCard3.addButton(newButton("VM Usage", "", "vmUsage"))
-		oCard3.addButton(newButton("Time Spent", "", "timeSpent"))
+		oBtnTime = newButton("Time Spent", "", "timeSpent")
+		oBtnTime.setToolTip("Adds a Time spent row : time passes at this point of the list." + nl +
+			"Edit the text, for example  Time spent (90) Mins  -  the unit is Secs, Mins, Hours or Days." + nl +
+			"A VM is released when its running time (since its Create Request) reaches the Max Hours of its user," + nl +
+			"so the requests after that point can use the freed server. Update and Usage requests of a released VM are ignored.")
+		oCard3.addButton(oBtnTime)
 		oCard3.addButton(newButton("Delete", "danger", "deleteVM"))
 		oGridVM = new GridWidget(
 			["ID", "Server ID", "User ID", "CPU (GHz)", "Memory (GB)", "Storage (GB)", "Bandwidth (MBps)",
@@ -316,7 +321,9 @@ class CloudApp
 	func about
 		RA_Msg("Resource Allocation for Cloud Applications" + nl +
 			   "Places virtual machines on physical servers and compares the" + nl +
-			   "LP, FFD, BFD, WFD and AWFD algorithms with three consolidation policies.", "About")
+			   "LP, FFD, BFD, WFD and AWFD algorithms with three consolidation policies." + nl + nl +
+			   "Time spent rows make time pass : a VM is released when it reaches the" + nl +
+			   "Max Hours of its user.", "About")
 		return 0
 
 	func updateClock
@@ -924,7 +931,7 @@ class CloudApp
 	func timeSpent
 		oGridVM.addItem(["---", "---", "---", "---", "---", "---", "---", "Time spent (1) Mins"])
 		markModifiedAs("add time spent")
-		showStatus("Time spent request added")
+		showStatus("Time spent row added - edit its text, for example Time spent (2) Hours")
 		return 0
 
 	# --------------------------------------------------------- database file

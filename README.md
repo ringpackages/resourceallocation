@@ -41,4 +41,5 @@ The report of the results (PDF, HTML or CSV) and the print preview:
 
 ## License
 
-    MIT License
+MIT License - see the LICENSE file.
+

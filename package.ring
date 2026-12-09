@@ -43,6 +43,7 @@ aPackageInfo = [
 	:files = 	[
 		"main.ring",
 		"README.md",
+		"LICENSE",
 		"setup.ring",
 		"uninstall.ring"
 	],

@@ -146,3 +146,75 @@ func RA_CheckValue aRule, cText
 		return [cLabel + " must be at most " + RA_CleanNumber(nMax), cText]
 	ok
 	return ["", cClean]
+
+# SLA enforcement : the problems of the VM requests against the maximums of their users.
+#   aSLA : [ID, UserName, MaxVMs, MaxCPU, MaxMemory, MaxStorage, MaxBandwidth, MaxHours]
+#   aVM  : [ID, ServerID, UserID(name), CPU, Memory, Storage, Bandwidth, Description]
+# Rules : every request must stay within the Max CPU / Memory / Storage / Bandwidth of its user,
+# a user can't have more virtual machines than Max VMs, and the user of a VM must exist.
+# (Max Hours is stored with the user but there is no per-user usage to compare with.)
+# Returns a list of messages, empty when everything respects the SLA.
+func RA_SlaProblems aSLA, aVM
+	aList = []
+	# the users must be unique
+	for x = 1 to len(aSLA)
+		for y = x + 1 to len(aSLA)
+			if aSLA[x][2] = aSLA[y][2]
+				aList + ("Users - the name '" + aSLA[x][2] + "' is used by more than one user")
+			ok
+		next
+	next
+	aLabels = ["CPU", "Memory", "Storage", "Bandwidth"]
+	aUnits = ["GHz", "GB", "GB", "MBps"]
+	aCounted = []      # [user, VM id] already counted for Max VMs
+	for r = 1 to len(aVM)
+		cUser = aVM[r][3]
+		if left(aVM[r][8], 10) = "Time spent"
+			loop
+		ok
+		nUser = 0
+		for u = 1 to len(aSLA)
+			if aSLA[u][2] = cUser
+				nUser = u
+				exit
+			ok
+		next
+		if nUser = 0
+			aList + ("Virtual machines - row " + r + " : the user '" + cUser + "' of VM " + aVM[r][1] +
+					 " is not in the Users table")
+			loop
+		ok
+		for c = 1 to 4
+			nValue = RA_Val(aVM[r][3 + c])
+			nMax = RA_Val(aSLA[nUser][3 + c])
+			if nValue > nMax
+				aList + ("Virtual machines - row " + r + " : VM " + aVM[r][1] + " requests " +
+						 RA_CleanNumber(nValue) + " " + aUnits[c] + " of " + aLabels[c] + ", but the maximum of " +
+						 cUser + " is " + RA_CleanNumber(nMax) + " " + aUnits[c])
+			ok
+		next
+		if aVM[r][8] = "Create Request"
+			lCounted = false
+			for q = 1 to len(aCounted)
+				if aCounted[q][1] = cUser and aCounted[q][2] = aVM[r][1]
+					lCounted = true
+				ok
+			next
+			if not lCounted
+				aCounted + [cUser, aVM[r][1]]
+			ok
+		ok
+	next
+	for u = 1 to len(aSLA)
+		nVMs = 0
+		for q = 1 to len(aCounted)
+			if aCounted[q][1] = aSLA[u][2]
+				nVMs++
+			ok
+		next
+		if nVMs > RA_Val(aSLA[u][3])
+			aList + ("Users - " + aSLA[u][2] + " has " + nVMs + " virtual machines, but the maximum is " +
+					 RA_CleanNumber(RA_Val(aSLA[u][3])))
+		ok
+	next
+	return aList

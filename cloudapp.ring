@@ -27,6 +27,8 @@ class CloudApp
 	lModified = false      # the data has unsaved changes
 	cCurrentFile = ""      # the database file used by the last Save / Restore
 	oCloseFilter
+	lEnforceSLA = true     # the requests must respect the maximums of their users
+	oActionSLA
 
 	# ------------------------------------------------------------------ UI
 	func showWindow
@@ -80,6 +82,13 @@ class CloudApp
 		addMenuAction(oMenuFile, "Restore data from database file...", "oCloudApp.restoreFromDatabase()")
 		oMenuFile.addSeparator()
 		addMenuAction(oMenuFile, "Exit", "oCloudApp.closeWindow()")
+		oMenuOptions = oMenuBar.addMenu("Options")
+		oActionSLA = new qAction(oWin)
+		oActionSLA.setText("Enforce SLA limits")
+		oActionSLA.setCheckable(true)
+		oActionSLA.setChecked(lEnforceSLA)
+		oActionSLA.setClickEvent("oCloudApp.toggleSLA()")
+		oMenuOptions.addAction(oActionSLA)
 		oMenuHelp = oMenuBar.addMenu("Help")
 		addMenuAction(oMenuHelp, "About", "oCloudApp.about()")
 		oWin.setMenuBar(oMenuBar)
@@ -374,6 +383,37 @@ class CloudApp
 		off
 		return false
 
+	# Options > Enforce SLA limits
+	func toggleSLA
+		lEnforceSLA = oActionSLA.isChecked()
+		if lEnforceSLA
+			showStatus("SLA limits are enforced : the requests must respect the maximums of their users")
+		else
+			showStatus("SLA limits are NOT enforced")
+		ok
+		return 0
+
+	# the maximum of a user (nIndex 1..4 = CPU, memory, storage, bandwidth), -1 when unknown
+	func userMax cUser, nIndex
+		for x = 1 to oGridSLA.itemCount()
+			if oGridSLA.cell(x, 2) = cUser
+				return RA_Val(oGridSLA.cell(x, 3 + nIndex))
+			ok
+		next
+		return -1
+
+	# default resources of a new request : the usual values, reduced to the maximums of the user
+	func defaultResources cUser
+		aResources = [2.4, 4, 20, 100]
+		for x = 1 to 4
+			nMax = userMax(cUser, x)
+			if lEnforceSLA and nMax > 0 and nMax < aResources[x]
+				aResources[x] = nMax
+			ok
+			aResources[x] = RA_CleanNumber(aResources[x])
+		next
+		return aResources
+
 	# the user closes the main window
 	func onCloseRequest
 		if confirmDiscard("closing the program")
@@ -405,6 +445,14 @@ class CloudApp
 		for cProblem in requestProblems()
 			aProblems + cProblem
 		next
+		lSlaProblems = false
+		if lEnforceSLA
+			uI2Class()
+			for cProblem in RA_SlaProblems(aSLA, aVM)
+				aProblems + cProblem
+				lSlaProblems = true
+			next
+		ok
 		for aList in [oGridServers.problems(), oGridSLA.problems(), oGridVM.problems()]
 			for cProblem in aList
 				aProblems + cProblem
@@ -419,6 +467,9 @@ class CloudApp
 		next
 		if len(aProblems) > 12
 			cText += "... and " + (len(aProblems) - 12) + " more" + nl
+		ok
+		if lSlaProblems
+			cText += nl + "(Options > Enforce SLA limits switches this check off)"
 		ok
 		RA_Msg(cText, "Sorry - invalid data")
 		return false
@@ -521,7 +572,8 @@ class CloudApp
 		ok
 		cUserName = oGridSLA.cell(nValue, 2)
 		cMax = nextID(oGridVM)
-		oGridVM.addItem([cMax, "Not-Determined", cUserName, "2.4", "4", "20", "100", "Create Request"])
+		aRes = defaultResources(cUserName)
+		oGridVM.addItem([cMax, "Not-Determined", cUserName, aRes[1], aRes[2], aRes[3], aRes[4], "Create Request"])
 		markModified()
 		showStatus("VM " + cMax + " created for " + cUserName)
 		return 0
@@ -544,7 +596,7 @@ class CloudApp
 			cID = oGridVM.cell(nValue, 1)
 			cUserName = oGridVM.cell(nValue, 3)
 			# the new request starts from the resources of the selected request
-			aResources = ["2.4", "4", "20", "100"]
+			aResources = defaultResources(cUserName)
 			if RA_IsNumber(oGridVM.cell(nValue, 4))
 				for x = 1 to 4
 					aResources[x] = oGridVM.cell(nValue, 3 + x)

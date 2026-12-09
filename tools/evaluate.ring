@@ -76,6 +76,11 @@ func evaluateFile cFile
 		ok
 	next
 	see "  validation problems : " + nProblems + nl
+	aSla = RA_SlaProblems(aSLA, aVM)
+	see "  SLA problems : " + len(aSla) + nl
+	for x = 1 to min(len(aSla), 4)
+		see "    " + aSla[x] + nl
+	next
 	aAlgs = [new LPClass, new FFDClass, new BFDClass, new WFDClass, new AWFDClass]
 	aNames = ["LP ", "FFD", "BFD", "WFD", "AWFD"]
 	see "  algorithm   static(srv/mig)   dynamic(srv/mig)   dyn.+control(srv/mig)   time" + nl

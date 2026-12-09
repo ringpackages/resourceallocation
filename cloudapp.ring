@@ -188,6 +188,10 @@ class CloudApp
 			 "Description"], 8)
 		oCard3.addBody(oGridVM.widget())
 
+		oGridServers.setRules(aRulesServers, "Servers", "oCloudApp.cellChanged(1)", true)
+		oGridSLA.setRules(aRulesSLA, "Users", "oCloudApp.cellChanged(2)", true)
+		oGridVM.setRules(aRulesVM, "Virtual machines", "oCloudApp.cellChanged(3)", false)
+
 		oLay.addWidget(oCard1.widget())
 		oLay.addWidget(oCard2.widget())
 		oLay.addWidget(oCard3.widget())
@@ -304,6 +308,56 @@ class CloudApp
 			oTileCPU.setValue("" + nCPU)
 		ok
 		return 0
+
+	# ---------------------------------------------------------- validation
+	# a cell was edited by the user (1 = servers, 2 = users, 3 = virtual machines)
+	func cellChanged nGrid
+		switch nGrid
+		on 1
+			oGridServers.cellChanged()
+		on 2
+			oGridSLA.cellChanged()
+		on 3
+			oGridVM.cellChanged()
+		off
+		return 0
+
+	# checks all the data before it is used by an algorithm
+	# returns true when the data is valid, otherwise shows the problems
+	func validateAll
+		aProblems = []
+		if oGridServers.itemCount() = 0
+			aProblems + "There are no servers (add at least one server)"
+		ok
+		if oGridSLA.itemCount() = 0
+			aProblems + "There are no users (add at least one user)"
+		ok
+		hasRequest = false
+		for x = 1 to oGridVM.itemCount()
+			if oGridVM.cell(x, 8) = "Create Request"
+				hasRequest = true
+			ok
+		next
+		if not hasRequest
+			aProblems + "There is no VM creation request (use Create VM)"
+		ok
+		for aList in [oGridServers.problems(), oGridSLA.problems(), oGridVM.problems()]
+			for cProblem in aList
+				aProblems + cProblem
+			next
+		next
+		if len(aProblems) = 0
+			return true
+		ok
+		cText = "The data can't be used until these problems are fixed :" + nl + nl
+		for x = 1 to min(len(aProblems), 12)
+			cText += "- " + aProblems[x] + nl
+		next
+		if len(aProblems) > 12
+			cText += "... and " + (len(aProblems) - 12) + " more" + nl
+		ok
+		RA_Msg(cText, "Sorry - invalid data")
+		return false
 
 	# ------------------------------------------------------------- servers
 	# next ID = the biggest ID used (or the number of rows) + 1
@@ -517,6 +571,9 @@ class CloudApp
 		return 0
 
 	func runAlgorithm
+		if not validateAll()
+			return 0
+		ok
 		nAlgorithm = oListAlgorithm.currentRow() + 1
 		nConsolidation = oListConsolidation.currentRow() + 1
 		uI2Class()
@@ -543,5 +600,8 @@ class CloudApp
 		return 0
 
 	func allResults
+		if not validateAll()
+			return 0
+		ok
 		oAll.showWindow()
 		return 0

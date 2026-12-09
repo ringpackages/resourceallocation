@@ -8,6 +8,7 @@
 load "guilib.ring"
 
 load "theme.ring"
+load "validate.ring"
 load "util.ring"
 load "dbflib.ring"
 load "rabase.ring"

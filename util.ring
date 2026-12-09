@@ -64,6 +64,11 @@ class GridWidget
 	nCols = 0
 	nCenterCol = 1        # column drawn centered (the ID)
 	nStatusCol = 0        # column colored by aThemeRequestColors (0 = none)
+	aRules = []           # validation rule of every column (see validate.ring)
+	aCache = []           # the last valid text of every cell
+	lBusy = false         # true while the program (not the user) changes the cells
+	lUniqueID = false     # the ID column can't contain the same value twice
+	cTitle = ""
 
 	func init aHeaders, nStatusColumn
 		nCols = len(aHeaders)
@@ -112,6 +117,8 @@ class GridWidget
 		return 0
 
 	func addItem aValues
+		lBusy = true
+		aLine = []
 		nRow = oTable.rowCount()
 		oTable.insertRow(nRow)
 		for x = 1 to nCols
@@ -128,7 +135,10 @@ class GridWidget
 				paintStatus(oItem, cText)
 			ok
 			oTable.setItem(nRow, x-1, oItem)
+			aLine + cText
 		next
+		aCache + aLine
+		lBusy = false
 
 	# color (and bold) the text of a request type
 	func paintStatus oItem, cText
@@ -141,11 +151,98 @@ class GridWidget
 		next
 
 	func deleteItem nRow
+		lBusy = true
 		oTable.removeRow(nRow-1)
+		del(aCache, nRow)
 		oTable.clearSelection()
+		lBusy = false
 
 	func deleteAllItems
+		lBusy = true
 		oTable.setRowCount(0)
+		aCache = []
+		lBusy = false
+
+	# ---------------------------------------------------------- validation
+	# rules : see validate.ring, cEvent : the code executed when a cell is edited
+	func setRules aColumnRules, cTableTitle, cEvent, lUnique
+		aRules = aColumnRules
+		cTitle = cTableTitle
+		lUniqueID = lUnique
+		oTable.setcellChangedEvent(cEvent)
+
+	# called when the user edits a cell : an invalid value is refused
+	# and the old value is restored
+	func cellChanged
+		if lBusy or len(aRules) = 0
+			return
+		ok
+		nRow = oTable.currentRow() + 1
+		nCol = oTable.currentColumn() + 1
+		if nRow < 1 or nCol < 1 or nRow > len(aCache) or nCol > len(aRules)
+			return
+		ok
+		cError = checkCell(nRow, nCol, oTable.item(nRow-1, nCol-1).text())
+		if cError = ""
+			return
+		ok
+		lBusy = true
+		oTable.item(nRow-1, nCol-1).setText(aCache[nRow][nCol])
+		lBusy = false
+		RA_Msg(cError + nl + "The old value is kept.", "Sorry - invalid value")
+
+	# checks (and cleans) the value of a cell, returns the error message or ""
+	# the clean value is saved in the cell and in the cache
+	func checkCell nRow, nCol, cText
+		aRule = aRules[nCol]
+		if rowIsTimeSpent(nRow) and nCol < nCols
+			if cText != "---"
+				return aRule[1] + " of a Time spent row can't be changed"
+			ok
+			return ""
+		ok
+		aResult = RA_CheckValue(aRule, cText)
+		if aResult[1] != ""
+			return aResult[1]
+		ok
+		if nCol = 1 and lUniqueID
+			for x = 1 to len(aCache)
+				if x != nRow and aCache[x][1] = aResult[2]
+					return "The ID " + aResult[2] + " is already used in " + cTitle
+				ok
+			next
+		ok
+		if nCol = nStatusCol
+			if (left(aResult[2], 10) = "Time spent") != rowIsTimeSpent(nRow)
+				return "Use the Time Spent button to add a Time spent row (and delete it to remove it)"
+			ok
+		ok
+		aCache[nRow][nCol] = aResult[2]
+		if aResult[2] != cText
+			lBusy = true
+			oTable.item(nRow-1, nCol-1).setText(aResult[2])
+			lBusy = false
+		ok
+		if nCol = nStatusCol
+			paintStatus(oTable.item(nRow-1, nCol-1), aResult[2])
+		ok
+		return ""
+
+	func rowIsTimeSpent nRow
+		return nStatusCol > 0 and left(aCache[nRow][nStatusCol], 10) = "Time spent"
+
+	# checks every cell of the table : returns a list of messages
+	func problems
+		aList = []
+		for r = 1 to itemCount()
+			for c = 1 to len(aRules)
+				cError = checkCell(r, c, cell(r, c))
+				if cError != ""
+					aList + (cTitle + " - row " + r + " : " + cError)
+				ok
+			next
+		next
+		return aList
 
 	# the whole row as a list of strings
 	func item nRow

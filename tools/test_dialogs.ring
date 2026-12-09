@@ -6,6 +6,7 @@
 #   ring tools/test_dialogs.ring
 
 load "guilib.ring"
+load "validate.ring"
 load "theme.ring"
 load "util.ring"
 load "dbflib.ring"

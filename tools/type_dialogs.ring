@@ -17,10 +17,6 @@ if oTyper.waitWindow("Restore data from database file", 60000)
 	oTyper.wait(600)
 	oTyper.typeText(cSource)
 	oTyper.pressEnter()
-	if oTyper.waitWindow("Ok", 10000)
-		oTyper.wait(600)
-		oTyper.pressEnter()
-	ok
 ok
 
 see "2) Save dialog : type the file name" + nl
@@ -45,9 +41,5 @@ if oTyper.waitWindow("Restore data from database file", 60000)
 	oTyper.wait(600)
 	oTyper.typeText(cTarget)
 	oTyper.pressEnter()
-	if oTyper.waitWindow("Ok", 10000)
-		oTyper.wait(600)
-		oTyper.pressEnter()
-	ok
 ok
 see "done" + nl

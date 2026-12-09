@@ -12,6 +12,8 @@ class AllClass
 	oChartLabel
 	oTabs
 	oBestTiles = []
+	oProgress
+	lBusy = false     # true while the algorithms are running
 
 	aAlgorithmNames = ["LP", "FFD", "BFD", "WFD", "AWFD"]
 	aModeShort = ["Static", "Dynamic", "Dynamic + control"]
@@ -70,6 +72,9 @@ class AllClass
 		oBodyLay.setStretchFactor(oTabs, 1)
 
 		oFooter = new qHBoxLayout()
+		oProgress = new qLabel(oWin)
+		oProgress.setStyleSheet("color: #5B6785; font-size: 13px;")
+		oFooter.addWidget(oProgress)
 		oFooter.addStretch(1)
 		oBtnClose = RA_Button("Close", "primary", "oAll.closeWindow()")
 		oBtnClose.setMinimumSize(130, 38)
@@ -138,6 +143,9 @@ class AllClass
 		return oPage
 
 	func closeWindow
+		if lBusy
+			return 0
+		ok
 		oWin.close()
 		return 0
 
@@ -163,41 +171,55 @@ class AllClass
 		printMsg("============================================================= ")
 		return [oAlg.nRSPhysicalServers, oAlg.nRSMigrations]
 
-	# the 3 modes of one algorithm -> one row of the summary table
-	func runAllModes oAlg, cAlgName, cShortName
-		aRow = [cShortName]
+	# the 3 modes of one algorithm -> fills one row of the summary table
+	func runAllModes oAlg, cAlgName, cShortName, nRow
 		aServersOfModes = []
 		for nMode = 1 to 3
+			oProgress.setText("Calculating : " + cShortName + " - " + aModeShort[nMode] + " ...")
+			if isObject(oApp)
+				oApp.processEvents()
+			ok
 			aResult = runAlgorithm(oAlg, cAlgName, nMode)
-			aRow + aResult[1]
-			aRow + aResult[2]
+			nCol = 2 * nMode - 1
+			oSummary.oTable.item(nRow - 1, nCol).setText("" + aResult[1])
+			oSummary.oTable.item(nRow - 1, nCol + 1).setText("" + aResult[2])
 			aServersOfModes + aResult[1]
 			if isObject(oApp)
 				oApp.processEvents()
 			ok
 		next
-		oSummary.addItem(aRow)
-		nRow = oSummary.itemCount() - 1
-		for nCol = 1 to 6
-			oSummary.oTable.item(nRow, nCol).setTextAlignment(132)
-		next
 		return aServersOfModes
 
 	func process
+		lBusy = true
 		oEdit.setPlainText("")
 		oSummary.deleteAllItems()
 		oCloudApp.uI2Class()
-		aLP = runAllModes(oLP, "Linear Programming", "Linear Programming (LP)")
-		aFFD = runAllModes(oFFD, "First-Fit Decreasing (FFD)", "First-Fit Decreasing (FFD)")
-		aBFD = runAllModes(oBFD, "Best-Fit Decreasing (BFD)", "Best-Fit Decreasing (BFD)")
-		aWFD = runAllModes(oWFD, "Worst-Fit Decreasing (WFD)", "Worst-Fit Decreasing (WFD)")
-		aAWFD = runAllModes(oAWFD, "Almost-Worst-Fit Decreasing (AWFD)", "Almost-Worst-Fit Decreasing (AWFD)")
+		# the rows are created first, the results are filled as soon as they are known
+		aTitles = ["Linear Programming (LP)", "First-Fit Decreasing (FFD)", "Best-Fit Decreasing (BFD)",
+				   "Worst-Fit Decreasing (WFD)", "Almost-Worst-Fit Decreasing (AWFD)"]
+		for cTitle in aTitles
+			oSummary.addItem([cTitle, "...", "...", "...", "...", "...", "..."])
+			nRow = oSummary.itemCount() - 1
+			for nCol = 1 to 6
+				oSummary.oTable.item(nRow, nCol).setTextAlignment(132)
+			next
+		next
+		oTabs.setCurrentIndex(0)
+		# the fast algorithms first, the Linear Programming (the slowest) last
+		aFFD = runAllModes(oFFD, "First-Fit Decreasing (FFD)", "FFD", 2)
+		aBFD = runAllModes(oBFD, "Best-Fit Decreasing (BFD)", "BFD", 3)
+		aWFD = runAllModes(oWFD, "Worst-Fit Decreasing (WFD)", "WFD", 4)
+		aAWFD = runAllModes(oAWFD, "Almost-Worst-Fit Decreasing (AWFD)", "AWFD", 5)
+		aLP = runAllModes(oLP, "Linear Programming", "LP", 1)
 
 		aStaticConData = [aLP[1], aFFD[1], aBFD[1], aWFD[1], aAWFD[1]]
 		aDynamicConData = [aLP[2], aFFD[2], aBFD[2], aWFD[2], aAWFD[2]]
 		aDynamicConWMCData = [aLP[3], aFFD[3], aBFD[3], aWFD[3], aAWFD[3]]
 		highlightBest()
 		oChartLabel.setPixmap(drawChart(1060, 500))
+		oProgress.setText("All the algorithms are finished")
+		lBusy = false
 		return 0
 
 	# the lowest number of servers of every policy is shown in green

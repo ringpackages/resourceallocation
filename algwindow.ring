@@ -162,6 +162,12 @@ class AlgorithmWindow from RABaseClass
 		nVMMax = len(aVM)
 		nSolutionsStart = 1
 		for x = 1 to nVMMax
+			# keep the window of All Results alive while it runs all the algorithms
+			if isObject(oAll)
+				if oAll.lBusy and isObject(oApp)
+					oApp.processEvents()
+				ok
+			ok
 			loadVMData(x)
 
 			# ---------------- new VM request: bind it to a server

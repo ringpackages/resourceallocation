@@ -550,7 +550,6 @@ class CloudApp
 		end
 		oDbf.close()
 		showStatus("Data restored from " + cFile)
-		RA_Msg("Program data restored from the file " + cFile, " Ok ")
 		return 0
 
 	# ------------------------------------------------------------ algorithms

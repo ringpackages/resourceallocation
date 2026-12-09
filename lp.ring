@@ -6,6 +6,7 @@ class LPClass from AlgorithmWindow
 
 	cObjectName = "oLP"
 	cWindowTitle = "Linear Programming"
+	nMaxSolutions = 100000      # every placement is stored : stop before the memory and the time explode
 
 	func candidateServers
 		aList = []

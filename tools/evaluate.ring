@@ -84,6 +84,7 @@ func evaluateFile cFile
 			loop
 		ok
 		cLine = "  " + aNames[x] + "         "
+		cSolutions = ""
 		nStart = clock()
 		for nMode = 1 to 3
 			o = aAlgs[x]
@@ -94,8 +95,15 @@ func evaluateFile cFile
 			o.process()
 			o.determineRightSolution()
 			cLine += padNum(o.nRSPhysicalServers) + "/" + padNum(o.nRSMigrations) + "              "
+			if x = 1
+				cSolutions += " " + o.getSolutionsCount() + "(total " + len(o.aSolutions) + ")"
+			ok
 		next
-		see cLine + ((clock() - nStart) / clockspersecond()) + " s" + nl
+		see cLine + ((clock() - nStart) / clockspersecond()) + " s"
+		if x = 1
+			see "   solutions:" + cSolutions
+		ok
+		see nl
 	next
 
 func padNum n

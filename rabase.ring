@@ -45,6 +45,8 @@ class RABaseClass
 
 	aSolutions = []
 	nSolutionsStart = 1
+	nMaxSolutions = 0          # 0 = no limit : the algorithm stops when it stores more solutions
+	lTooMany = false           # true when the limit was reached (the results are then not valid)
 	nPhysicalServersUsed = 0
 	nMigrations = 0
 	nRightSolution = 0
@@ -169,6 +171,7 @@ class RABaseClass
 
 	func startSolutions
 		aSolutions = []
+		lTooMany = false
 		nRightSolution = 0
 		nRSPhysicalServers = 0
 		nRSMigrations = 0
@@ -185,7 +188,17 @@ class RABaseClass
 		return 0
 
 	func getSolutionsCount
+		if lTooMany
+			return 0
+		ok
 		return len(aSolutions) - nSolutionsStart + 1
+
+	# true (and the algorithm must stop) when there are more solutions than the limit
+	func limitReached
+		if nMaxSolutions > 0 and len(aSolutions) > nMaxSolutions
+			lTooMany = true
+		ok
+		return lTooMany
 
 	func solutionsReport
 		if getSolutionsCount() = 0

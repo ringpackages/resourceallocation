@@ -166,10 +166,15 @@ class AllClass
 		oAlg.process()
 		oAlg.determineRightSolution()
 		printMsg(cAlgName + " - " + aModeNames[nMode] + " ")
+		if oAlg.lTooMany
+			printMsg("Too many solutions (more than " + oAlg.nMaxSolutions + "), the algorithm was stopped")
+			printMsg("============================================================= ")
+			return [0, 0, "too many"]
+		ok
 		if oAlg.getSolutionsCount() = 0
 			printMsg("No feasible solution (a VM request could not be placed)")
 			printMsg("============================================================= ")
-			return [0, 0]
+			return [0, 0, "none"]
 		ok
 		printMsg("Physical Servers : " + oAlg.nRSPhysicalServers)
 		printMsg("Migrations : " + oAlg.nRSMigrations)
@@ -187,7 +192,7 @@ class AllClass
 			aResult = runAlgorithm(oAlg, cAlgName, nMode)
 			nCol = 2 * nMode - 1
 			if aResult[1] = 0
-				oSummary.oTable.item(nRow - 1, nCol).setText("none")
+				oSummary.oTable.item(nRow - 1, nCol).setText(aResult[3])
 				oSummary.oTable.item(nRow - 1, nCol + 1).setText("-")
 			else
 				oSummary.oTable.item(nRow - 1, nCol).setText("" + aResult[1])

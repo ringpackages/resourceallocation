@@ -122,9 +122,22 @@ class AlgorithmWindow from RABaseClass
 		oEdit.setPlainText(cText + cMessage)
 		return 0
 
+	func tooManyMessage
+		return "Too many solutions." + char(13) + char(10) + char(13) + char(10) +
+			"This algorithm explores every possible placement and stopped after storing more than " +
+			nMaxSolutions + " solutions, to keep the program responsive." + char(13) + char(10) +
+			"Use fewer servers or VM requests, or choose the FFD, BFD, WFD or AWFD algorithm."
+
 	func showProcess
 		process()
 		oEdit.setPlainText("")
+		if lTooMany
+			printMsg(tooManyMessage())
+			oChipSolutions.setValue("> " + nMaxSolutions)
+			oChipServers.setValue("-")
+			oChipMigrations.setValue("-")
+			return 0
+		ok
 		if getSolutionsCount() = 0
 			printMsg("No feasible solution." + char(13) + char(10) + char(13) + char(10) +
 				"At some point a VM request could not be placed : no server has enough free CPU, " +
@@ -174,6 +187,9 @@ class AlgorithmWindow from RABaseClass
 		nVMMax = len(aVM)
 		nSolutionsStart = 1
 		for x = 1 to nVMMax
+			if limitReached()
+				exit
+			ok
 			# keep the window of All Results alive while it runs all the algorithms
 			if lAllResultsBusy
 				oApp.processEvents()
@@ -185,6 +201,9 @@ class AlgorithmWindow from RABaseClass
 				nSolutionsMax = len(aSolutions)
 				if nSolutionsStart <= nSolutionsMax
 					for x3 = nSolutionsStart to nSolutionsMax
+						if limitReached()
+							exit
+						ok
 						loadSolution(x3)
 						for x2 in candidateServers()
 							placeVMAndSave(x2)
@@ -203,6 +222,9 @@ class AlgorithmWindow from RABaseClass
 					aOldServerID = []
 					if nSolutionsStart <= nSolutionsMax
 						for x3 = nSolutionsStart to nSolutionsMax
+							if limitReached()
+								exit
+							ok
 							loadSolution(x3)
 							for x2 = (x-1) to 1 step -1
 								if aVM[x2][1] = VM_ID
@@ -220,6 +242,9 @@ class AlgorithmWindow from RABaseClass
 					nSolutionsMax = len(aSolutions)
 					if nSolutionsStart <= nSolutionsMax
 						for x3 = nSolutionsStart to nSolutionsMax
+							if limitReached()
+								exit
+							ok
 							loadSolution(x3)
 							nOldIndex = x3 - nSolutionsStart + 1
 							if nOldIndex <= len(aOldServerID)
@@ -252,6 +277,9 @@ class AlgorithmWindow from RABaseClass
 					nSolutionsMax = len(aSolutions)
 					if nSolutionsStart <= nSolutionsMax
 						for x3 = nSolutionsStart to nSolutionsMax
+							if limitReached()
+								exit
+							ok
 							loadSolution(x3)
 							saveState()
 							setActiveVMRequests()
@@ -304,4 +332,7 @@ class AlgorithmWindow from RABaseClass
 				ok
 			ok
 		next
+		if lTooMany
+			aSolutions = []
+		ok
 		return 0

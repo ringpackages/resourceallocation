@@ -24,6 +24,9 @@ class CloudApp
 	oTileVMs
 	oTileCPU
 	aButtons = []     # [method name, button] (used by the tests)
+	lModified = false      # the data has unsaved changes
+	cCurrentFile = ""      # the database file used by the last Save / Restore
+	oCloseFilter
 
 	# ------------------------------------------------------------------ UI
 	func showWindow
@@ -39,6 +42,10 @@ class CloudApp
 		oWin.setWindowIcon(RA_AppIcon())
 		RA_Theme(oWin)
 		oWin.resize(1360, 820)
+		# closing the window asks about the unsaved changes
+		oCloseFilter = new qAllEvents(oWin)
+		oCloseFilter.setCloseEvent("oCloudApp.onCloseRequest()")
+		oWin.installEventFilter(oCloseFilter)
 
 		buildMenu()
 		oStatus = new qStatusBar(oWin)
@@ -311,14 +318,69 @@ class CloudApp
 	# ---------------------------------------------------------- validation
 	# a cell was edited by the user (1 = servers, 2 = users, 3 = virtual machines)
 	func cellChanged nGrid
+		lAccepted = false
 		switch nGrid
 		on 1
-			oGridServers.cellChanged()
+			lAccepted = oGridServers.cellChanged()
 		on 2
-			oGridSLA.cellChanged()
+			lAccepted = oGridSLA.cellChanged()
 		on 3
-			oGridVM.cellChanged()
+			lAccepted = oGridVM.cellChanged()
 		off
+		if lAccepted
+			markModified()
+		ok
+		return 0
+
+	# ------------------------------------------------------ unsaved changes
+	func markModified
+		lModified = true
+		updateTitle()
+		return 0
+
+	func updateTitle
+		cTitle = "Resource Allocation for Cloud Applications"
+		if cCurrentFile != ""
+			cName = cCurrentFile
+			for x = len(cCurrentFile) to 1 step -1
+				if cCurrentFile[x] = "/" or cCurrentFile[x] = "\"
+					cName = substr(cCurrentFile, x + 1)
+					exit
+				ok
+			next
+			cTitle = cName + " - " + cTitle
+		ok
+		if lModified
+			cTitle = "* " + cTitle
+		ok
+		if isObject(oWin)
+			oWin.setWindowTitle(cTitle)
+		ok
+		return 0
+
+	# true when the program can go on : there is nothing to save, the changes were saved
+	# or the user chose to discard them
+	func confirmDiscard cAction
+		if not lModified
+			return true
+		ok
+		cAnswer = RA_Ask3("The data has unsaved changes." + nl + nl + "Do you want to save them before " +
+						  cAction + " ?", "Unsaved changes")
+		switch cAnswer
+		on "save"
+			return saveToDatabase()
+		on "discard"
+			return true
+		off
+		return false
+
+	# the user closes the main window
+	func onCloseRequest
+		if confirmDiscard("closing the program")
+			oCloseFilter.accept()
+		else
+			oCloseFilter.ignore()
+		ok
 		return 0
 
 	# checks all the data before it is used by an algorithm
@@ -416,6 +478,7 @@ class CloudApp
 	func addServer
 		cMax = nextID(oGridServers)
 		oGridServers.addItem([cMax, "2.4", "4", "120", "100", "0"])
+		markModified()
 		showStatus("Server " + cMax + " added")
 		return 0
 
@@ -423,6 +486,7 @@ class CloudApp
 		nValue = oGridServers.value()
 		if nValue > 0
 			oGridServers.deleteItem(nValue)
+			markModified()
 			showStatus("Server deleted")
 		else
 			RA_Msg("No server is selected to be deleted ", "Sorry ")
@@ -433,6 +497,7 @@ class CloudApp
 	func addSLA
 		cMax = nextID(oGridSLA)
 		oGridSLA.addItem([cMax, "Test", "10", "2.4", "4", "50", "100", "240"])
+		markModified()
 		showStatus("User " + cMax + " added")
 		return 0
 
@@ -440,6 +505,7 @@ class CloudApp
 		nValue = oGridSLA.value()
 		if nValue > 0
 			oGridSLA.deleteItem(nValue)
+			markModified()
 			showStatus("User deleted")
 		else
 			RA_Msg("No SLA is selected to be deleted ", "Sorry ")
@@ -456,6 +522,7 @@ class CloudApp
 		cUserName = oGridSLA.cell(nValue, 2)
 		cMax = nextID(oGridVM)
 		oGridVM.addItem([cMax, "Not-Determined", cUserName, "2.4", "4", "20", "100", "Create Request"])
+		markModified()
 		showStatus("VM " + cMax + " created for " + cUserName)
 		return 0
 
@@ -463,6 +530,7 @@ class CloudApp
 		nValue = oGridVM.value()
 		if nValue > 0
 			oGridVM.deleteItem(nValue)
+			markModified()
 			showStatus("Request deleted")
 		else
 			RA_Msg("No request is selected to be deleted ", "Sorry ")
@@ -484,6 +552,7 @@ class CloudApp
 			ok
 			oGridVM.addItem([cID, "Not-Determined", cUserName, aResources[1], aResources[2], aResources[3],
 							 aResources[4], cDescription])
+			markModified()
 			showStatus(cDescription + " added for VM " + cID)
 		else
 			RA_Msg(cNoSelectionMsg, "Sorry ")
@@ -498,6 +567,7 @@ class CloudApp
 
 	func timeSpent
 		oGridVM.addItem(["---", "---", "---", "---", "---", "---", "---", "Time spent (1) Mins"])
+		markModified()
 		showStatus("Time spent request added")
 		return 0
 
@@ -518,7 +588,7 @@ class CloudApp
 	func saveToDatabase
 		cFile = RA_GetSaveFile("Save data to database file", "Database (*.dbf)")
 		if cFile = ""
-			return 0
+			return false
 		ok
 		return saveToFile(cFile)
 
@@ -539,12 +609,18 @@ class CloudApp
 			oDbf.close()
 		catch
 			RA_Msg("Can't write the file " + cFile + nl + cCatchError, "Error")
-			return 0
+			return false
 		done
+		lModified = false
+		cCurrentFile = cFile
+		updateTitle()
 		showStatus("Data saved to " + cFile)
-		return 0
+		return true
 
 	func restoreFromDatabase
+		if not confirmDiscard("restoring another file")
+			return 0
+		ok
 		cFile = RA_GetOpenFile("Restore data from database file", "Database (*.dbf)")
 		if cFile = ""
 			return 0
@@ -596,6 +672,9 @@ class CloudApp
 			oDbf.skip(1)
 		end
 		oDbf.close()
+		lModified = false
+		cCurrentFile = cFile
+		updateTitle()
 		showStatus("Data restored from " + cFile)
 		return 0
 

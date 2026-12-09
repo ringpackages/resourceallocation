@@ -3,11 +3,18 @@
 # - RA_Val        (text -> number)
 # - GridWidget    (table helper: AddItem, DeleteItem, cell, Value ...)
 
-# QMessageBox::Ok and the icons
+# QMessageBox buttons and icons
 QMSG_OK = 1024
+QMSG_SAVE = 2048
+QMSG_DISCARD = 8388608
+QMSG_CANCEL = 4194304
+QMSG_QUESTION = 4
 QMSG_INFORMATION = 1
 QMSG_WARNING = 2
 QMSG_CRITICAL = 3
+
+# the answer of RA_Ask3 is forced to this value when it is not empty (used by the tests)
+cRAAutoAnswer = ""
 
 # Qt::AlignLeft | Qt::AlignVCenter
 QT_ALIGN_LEFT_VCENTER = 129
@@ -15,6 +22,24 @@ QT_ALIGN_LEFT_VCENTER = 129
 # QHeaderView resize modes
 QHDR_STRETCH = 1
 QHDR_FIXED = 2
+
+# Question with the buttons Save / Discard / Cancel : returns "save", "discard" or "cancel"
+func RA_Ask3 cText, cTitle
+	if cRAAutoAnswer != ""
+		return cRAAutoAnswer
+	ok
+	oBox = new qMessageBox(oMainWindow)
+	oBox.setWindowTitle(cTitle)
+	oBox.setText(cText)
+	oBox.setIcon(QMSG_QUESTION)
+	oBox.setStandardButtons(QMSG_SAVE + QMSG_DISCARD + QMSG_CANCEL)
+	nAnswer = oBox.exec()
+	if nAnswer = QMSG_SAVE
+		return "save"
+	but nAnswer = QMSG_DISCARD
+		return "discard"
+	ok
+	return "cancel"
 
 func RA_Msg cText, cTitle
 	nIcon = QMSG_INFORMATION
@@ -174,21 +199,22 @@ class GridWidget
 	# and the old value is restored
 	func cellChanged
 		if lBusy or len(aRules) = 0
-			return
+			return false
 		ok
 		nRow = oTable.currentRow() + 1
 		nCol = oTable.currentColumn() + 1
 		if nRow < 1 or nCol < 1 or nRow > len(aCache) or nCol > len(aRules)
-			return
+			return false
 		ok
 		cError = checkCell(nRow, nCol, oTable.item(nRow-1, nCol-1).text())
 		if cError = ""
-			return
+			return true
 		ok
 		lBusy = true
 		oTable.item(nRow-1, nCol-1).setText(aCache[nRow][nCol])
 		lBusy = false
 		RA_Msg(cError + nl + "The old value is kept.", "Sorry - invalid value")
+		return false
 
 	# checks (and cleans) the value of a cell, returns the error message or ""
 	# the clean value is saved in the cell and in the cache

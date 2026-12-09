@@ -113,6 +113,21 @@ func RA_GetSaveFile cTitle, cFilter, cSuggested
 	RA_RememberFolder(cFile)
 	return cFile
 
+# Splits a text at every cSeparator : "a|b||c" -> ["a", "b", "", "c"]
+func RA_Split cText, cSeparator
+	aParts = []
+	nLen = len(cSeparator)
+	while true
+		nPos = substr(cText, cSeparator)
+		if nPos = 0
+			aParts + cText
+			exit
+		ok
+		aParts + left(cText, nPos - 1)
+		cText = substr(cText, nPos + nLen)
+	end
+	return aParts
+
 # Text -> number, 0 when the text is not a number
 # (Ring's number() raises an error for text like "---")
 func RA_Val cText

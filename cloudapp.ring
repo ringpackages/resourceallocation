@@ -29,6 +29,12 @@ class CloudApp
 	oCloseFilter
 	lEnforceSLA = true     # the requests must respect the maximums of their users
 	oActionSLA
+	oActionUndo
+	oActionRedo
+	aUndo = []             # [state before a change, label of the change]
+	aRedo = []
+	cState = ""            # the current state of the three tables (see takeSnapshot)
+	cSavedState = ""       # the state when the data was last saved / restored
 
 	# ------------------------------------------------------------------ UI
 	func showWindow
@@ -72,6 +78,7 @@ class CloudApp
 		oTimer.setTimeoutEvent("oCloudApp.updateClock()")
 		oTimer.start()
 
+		resetHistory()
 		oWin.showMaximized()
 		return 0
 
@@ -82,6 +89,19 @@ class CloudApp
 		addMenuAction(oMenuFile, "Restore data from database file...", "oCloudApp.restoreFromDatabase()")
 		oMenuFile.addSeparator()
 		addMenuAction(oMenuFile, "Exit", "oCloudApp.closeWindow()")
+		oMenuEdit = oMenuBar.addMenu("Edit")
+		oActionUndo = new qAction(oWin)
+		oActionUndo.setText("Undo")
+		oActionUndo.setShortcut(new qKeySequence("Ctrl+Z"))
+		oActionUndo.setClickEvent("oCloudApp.undo()")
+		oActionUndo.setEnabled(false)
+		oMenuEdit.addAction(oActionUndo)
+		oActionRedo = new qAction(oWin)
+		oActionRedo.setText("Redo")
+		oActionRedo.setShortcut(new qKeySequence("Ctrl+Y"))
+		oActionRedo.setClickEvent("oCloudApp.redo()")
+		oActionRedo.setEnabled(false)
+		oMenuEdit.addAction(oActionRedo)
 		oMenuOptions = oMenuBar.addMenu("Options")
 		oActionSLA = new qAction(oWin)
 		oActionSLA.setText("Enforce SLA limits")
@@ -345,7 +365,7 @@ class CloudApp
 			ok
 		off
 		if lAccepted
-			markModified()
+			markModifiedAs("edit")
 		ok
 		return 0
 
@@ -436,8 +456,164 @@ class CloudApp
 
 	# ------------------------------------------------------ unsaved changes
 	func markModified
+		return markModifiedAs("change")
+
+	# a change was made by the user : the state before it can be restored by Undo
+	func markModifiedAs cLabel
 		lModified = true
+		cNow = takeSnapshot()
+		if cNow != cState
+			aUndo + [cState, cLabel]
+			if len(aUndo) > 100
+				del(aUndo, 1)
+			ok
+			aRedo = []
+			cState = cNow
+		ok
+		refreshUndoMenu()
 		updateTitle()
+		return 0
+
+	# ------------------------------------------------------------ undo / redo
+	# the three tables as one text : cells are separated by char(1), rows by char(2), tables by char(3)
+	func takeSnapshot
+		cText = ""
+		for nGrid = 1 to 3
+			if nGrid > 1
+				cText += char(3)
+			ok
+			nRows = gridItemCount(nGrid)
+			for nRow = 1 to nRows
+				if nRow > 1
+					cText += char(2)
+				ok
+				cText += gridItemText(nGrid, nRow)
+			next
+		next
+		return cText
+
+	func gridItemCount nGrid
+		switch nGrid
+		on 1
+			return oGridServers.itemCount()
+		on 2
+			return oGridSLA.itemCount()
+		on 3
+			return oGridVM.itemCount()
+		off
+		return 0
+
+	# the cells of a row joined by char(1)
+	func gridItemText nGrid, nRow
+		switch nGrid
+		on 1
+			aRow = oGridServers.item(nRow)
+		on 2
+			aRow = oGridSLA.item(nRow)
+		on 3
+			aRow = oGridVM.item(nRow)
+		off
+		cText = ""
+		for x = 1 to len(aRow)
+			if x > 1
+				cText += char(1)
+			ok
+			cText += aRow[x]
+		next
+		return cText
+
+	func gridAddRow nGrid, aRow
+		switch nGrid
+		on 1
+			oGridServers.addItem(aRow)
+		on 2
+			oGridSLA.addItem(aRow)
+		on 3
+			oGridVM.addItem(aRow)
+		off
+		return 0
+
+	func gridClear nGrid
+		switch nGrid
+		on 1
+			oGridServers.deleteAllItems()
+		on 2
+			oGridSLA.deleteAllItems()
+		on 3
+			oGridVM.deleteAllItems()
+		off
+		return 0
+
+	# puts the tables back in the state of a snapshot
+	func applySnapshot cSnapshot
+		aTables = RA_Split(cSnapshot, char(3))
+		for nGrid = 1 to 3
+			gridClear(nGrid)
+			if nGrid <= len(aTables) and aTables[nGrid] != ""
+				for cRow in RA_Split(aTables[nGrid], char(2))
+					gridAddRow(nGrid, RA_Split(cRow, char(1)))
+				next
+			ok
+		next
+		return 0
+
+	# new data : there is nothing to undo
+	func resetHistory
+		aUndo = []
+		aRedo = []
+		cState = takeSnapshot()
+		cSavedState = cState
+		refreshUndoMenu()
+		return 0
+
+	func undo
+		if len(aUndo) = 0
+			return 0
+		ok
+		aStep = aUndo[len(aUndo)]
+		del(aUndo, len(aUndo))
+		aRedo + [cState, aStep[2]]
+		cState = aStep[1]
+		applySnapshot(cState)
+		lModified = (cState != cSavedState)
+		refreshUndoMenu()
+		updateTitle()
+		showStatus("Undone : " + aStep[2])
+		return 0
+
+	func redo
+		if len(aRedo) = 0
+			return 0
+		ok
+		aStep = aRedo[len(aRedo)]
+		del(aRedo, len(aRedo))
+		aUndo + [cState, aStep[2]]
+		cState = aStep[1]
+		applySnapshot(cState)
+		lModified = (cState != cSavedState)
+		refreshUndoMenu()
+		updateTitle()
+		showStatus("Redone : " + aStep[2])
+		return 0
+
+	func refreshUndoMenu
+		if not isObject(oActionUndo)
+			return 0
+		ok
+		if len(aUndo) > 0
+			oActionUndo.setText("Undo " + aUndo[len(aUndo)][2])
+			oActionUndo.setEnabled(true)
+		else
+			oActionUndo.setText("Undo")
+			oActionUndo.setEnabled(false)
+		ok
+		if len(aRedo) > 0
+			oActionRedo.setText("Redo " + aRedo[len(aRedo)][2])
+			oActionRedo.setEnabled(true)
+		else
+			oActionRedo.setText("Redo")
+			oActionRedo.setEnabled(false)
+		ok
 		return 0
 
 	func updateTitle
@@ -622,7 +798,7 @@ class CloudApp
 	func addServer
 		cMax = nextID(oGridServers)
 		oGridServers.addItem([cMax, "2.4", "4", "120", "100", "0"])
-		markModified()
+		markModifiedAs("add server")
 		showStatus("Server " + cMax + " added")
 		return 0
 
@@ -637,7 +813,7 @@ class CloudApp
 					oGridVM.restoreCell(x, 2, "Not-Determined")
 				ok
 			next
-			markModified()
+			markModifiedAs("delete server")
 			showStatus("Server deleted")
 		else
 			RA_Msg("No server is selected to be deleted ", "Sorry ")
@@ -648,7 +824,7 @@ class CloudApp
 	func addSLA
 		cMax = nextID(oGridSLA)
 		oGridSLA.addItem([cMax, "Test", "10", "2.4", "4", "50", "100", "240"])
-		markModified()
+		markModifiedAs("add user")
 		showStatus("User " + cMax + " added")
 		return 0
 
@@ -680,7 +856,7 @@ class CloudApp
 				next
 			ok
 			oGridSLA.deleteItem(nValue)
-			markModified()
+			markModifiedAs("delete user")
 			if nRequests > 0
 				showStatus("User " + cUserName + " deleted with " + nRequests + " request(s)")
 			else
@@ -702,7 +878,7 @@ class CloudApp
 		cMax = nextID(oGridVM)
 		aRes = defaultResources(cUserName)
 		oGridVM.addItem([cMax, "Not-Determined", cUserName, aRes[1], aRes[2], aRes[3], aRes[4], "Create Request"])
-		markModified()
+		markModifiedAs("create VM")
 		showStatus("VM " + cMax + " created for " + cUserName)
 		return 0
 
@@ -710,7 +886,7 @@ class CloudApp
 		nValue = oGridVM.value()
 		if nValue > 0
 			oGridVM.deleteItem(nValue)
-			markModified()
+			markModifiedAs("delete request")
 			showStatus("Request deleted")
 		else
 			RA_Msg("No request is selected to be deleted ", "Sorry ")
@@ -732,7 +908,7 @@ class CloudApp
 			ok
 			oGridVM.addItem([cID, "Not-Determined", cUserName, aResources[1], aResources[2], aResources[3],
 							 aResources[4], cDescription])
-			markModified()
+			markModifiedAs(lower(cDescription))
 			showStatus(cDescription + " added for VM " + cID)
 		else
 			RA_Msg(cNoSelectionMsg, "Sorry ")
@@ -747,7 +923,7 @@ class CloudApp
 
 	func timeSpent
 		oGridVM.addItem(["---", "---", "---", "---", "---", "---", "---", "Time spent (1) Mins"])
-		markModified()
+		markModifiedAs("add time spent")
 		showStatus("Time spent request added")
 		return 0
 
@@ -799,6 +975,8 @@ class CloudApp
 		done
 		lModified = false
 		cCurrentFile = cFile
+		cState = takeSnapshot()
+		cSavedState = cState
 		updateTitle()
 		showStatus("Data saved to " + cFile)
 		return true
@@ -860,6 +1038,7 @@ class CloudApp
 		oDbf.close()
 		lModified = false
 		cCurrentFile = cFile
+		resetHistory()
 		updateTitle()
 		showStatus("Data restored from " + cFile)
 		return 0
